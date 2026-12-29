@@ -1,6 +1,7 @@
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import api from "../api/axios";
-import swal from "sweetalert";
+import { toast } from "sonner";
+import Button from "../components/ui/button.jsx";
 import PasswordInput from "../component/PasswordInput";
 import useTheme from "../hooks/useTheme";
 import { z } from "zod";
@@ -8,6 +9,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
 
 export default function Signup({ setUser }) {
+  const navigate = useNavigate();
   const { theme } = useTheme();
   const isDark = theme === "dark";
 
@@ -29,19 +31,13 @@ export default function Signup({ setUser }) {
     try {
       const res = await api.post("/auth/signup", data);
 
-      swal("Account Created 🎉", "Welcome to SmartTask!", "success");
-
-      setUser(res.data.user);
       localStorage.setItem("user", JSON.stringify(res.data.user));
       localStorage.setItem("token", res.data.token);
-
-      window.location.href = "/";
+      setUser(res.data.user);
+      navigate("/", { replace: true });
+      toast.success("Account created!");
     } catch (err) {
-      swal(
-        "Signup failed",
-        err.response?.data?.message || "Something went wrong",
-        "error"
-      );
+      toast.error("Signup failed", { description: err.response?.data?.message || "Please try again." });
     }
   };
 
@@ -117,6 +113,7 @@ export default function Signup({ setUser }) {
           <PasswordInput
             label="Password"
             name="password"
+            autoComplete="new-password"
             register={register("password")}
             className={`p-3 text-sm rounded-xl border transition w-full
               focus:ring-2 focus:outline-none
@@ -130,8 +127,9 @@ export default function Signup({ setUser }) {
             <p className="text-red-500 text-sm">{errors.password.message}</p>
           )}
 
-          <button
+          <Button
             type="submit"
+            disabled={isSubmitting}
             className={`mt-3 py-3 rounded-xl font-medium text-white transition-all duration-300 shadow-md
               ${
                 isDark
@@ -140,7 +138,7 @@ export default function Signup({ setUser }) {
               }`}
           >
             {isSubmitting ? "Signing Up..." : "Sign Up"}
-          </button>
+          </Button>
         </form>
 
         <p

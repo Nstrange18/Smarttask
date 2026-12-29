@@ -1,14 +1,19 @@
 import "./App.css";
+import "./design-system.css";
+import { MotionConfig } from "motion/react";
+import Toaster from "./components/ui/sonner.jsx";
+import { motionSettings } from "./lib/motion.js";
 import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
-import { useState } from "react";
-import TaskList from "./pages/TaskList";
+import { lazy, Suspense, useState } from "react";
 import RootLayout from "./Layout/RootLayout";
-import Login from "./pages/Login";
-import Signup from "./pages/Signup";
 import Protection from "./component/Protection/Protection";
-import Profile from "./pages/Profile";
-import Settings from "./pages/Settings";
 import ThemeProvider from "./Provider/ThemeProvider";
+
+const TaskList = lazy(() => import("./pages/TaskList"));
+const Login = lazy(() => import("./pages/Login"));
+const Signup = lazy(() => import("./pages/Signup"));
+const Profile = lazy(() => import("./pages/Profile"));
+const Settings = lazy(() => import("./pages/Settings"));
 
 function readUser() {
   try {
@@ -22,8 +27,10 @@ export default function App() {
   const [user, setUser] = useState(readUser);
   return (
     <ThemeProvider>
-      <BrowserRouter>
-        <Routes>
+      <MotionConfig reducedMotion="user" transition={{ duration: motionSettings.settle, ease: motionSettings.ease }}>
+        <BrowserRouter>
+          <Suspense fallback={<main role="status" className="p-8 text-center">Loading SmartTask…</main>}>
+            <Routes>
           <Route path="/login" element={<Login setUser={setUser} />} />
           <Route path="/signup" element={<Signup setUser={setUser} />} />
           <Route path="/" element={<Protection><RootLayout /></Protection>}>
@@ -33,8 +40,11 @@ export default function App() {
             <Route path="settings" element={<Settings />} />
           </Route>
           <Route path="*" element={<Navigate to="/" replace />} />
-        </Routes>
-      </BrowserRouter>
+            </Routes>
+          </Suspense>
+        </BrowserRouter>
+        <Toaster />
+      </MotionConfig>
     </ThemeProvider>
   );
 }

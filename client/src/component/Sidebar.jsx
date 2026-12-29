@@ -1,5 +1,6 @@
 import { Icon } from "@iconify/react";
 import { Link, useNavigate } from "react-router-dom";
+import Button from "../components/ui/button.jsx";
 import useTheme from "../hooks/useTheme";
 
 export default function Sidebar({ isSidebarOpen, toggleSidebar }) {
@@ -10,7 +11,7 @@ export default function Sidebar({ isSidebarOpen, toggleSidebar }) {
   return (
     <>
       {/* HAMBURGER BUTTON (always visible) */}
-      <button
+      <Button
         className={`
     fixed top-5 left-5 z-1000 p-2 rounded-xl border transition
     ${
@@ -20,12 +21,16 @@ export default function Sidebar({ isSidebarOpen, toggleSidebar }) {
     }
   `}
         onClick={toggleSidebar}
+        aria-label={isSidebarOpen ? "Close menu" : "Open menu"}
+        aria-expanded={isSidebarOpen}
       >
         <Icon icon="mdi:menu" width={28} />
-      </button>
+      </Button>
 
       {/* SIDEBAR (same for all screens) */}
       <aside
+        inert={!isSidebarOpen}
+        aria-hidden={!isSidebarOpen}
         className={`
           fixed top-0 left-0 h-full z-999
           w-45 p-4 flex flex-col justify-between
@@ -50,7 +55,7 @@ export default function Sidebar({ isSidebarOpen, toggleSidebar }) {
           <nav className="flex flex-col gap-6 items-center">
             <Link
               to="/"
-              className="flex items-center gap-4 hover:scale-105 transition"
+              className="flex items-center gap-4  transition"
             >
               <Icon icon="mdi:home" width={24} />
               <span>Home</span>
@@ -58,7 +63,7 @@ export default function Sidebar({ isSidebarOpen, toggleSidebar }) {
 
             <Link
               to="/profile"
-              className="flex items-center gap-4 hover:scale-105 transition"
+              className="flex items-center gap-4  transition"
             >
               <Icon icon="mdi:user" width={24} />
               <span>Profile</span>
@@ -68,24 +73,25 @@ export default function Sidebar({ isSidebarOpen, toggleSidebar }) {
 
         {/* BOTTOM: SETTINGS + LOGOUT */}
         <div className="flex flex-col gap-6 items-center pb-7">
-          <button
+          <Button
             onClick={() => navigate("/settings")}
-            className="flex items-center gap-4 hover:scale-105 transition"
+            className="flex items-center gap-4  transition"
           >
             <Icon icon="mdi:cog" width={24} />
             <span>Settings</span>
-          </button>
+          </Button>
 
-          <button
+          <Button
             onClick={() => {
-              localStorage.clear();
-              window.location.href = "/login";
+              localStorage.removeItem("token");
+              localStorage.removeItem("user");
+              navigate("/login", { replace: true });
             }}
-            className="flex items-center gap-4 text-red-500 hover:scale-105 transition"
+            className="flex items-center gap-4 text-red-500  transition"
           >
             <Icon icon="mdi:logout" width={24} className="text-red-500" />
             <span>Logout</span>
-          </button>
+          </Button>
         </div>
       </aside>
 

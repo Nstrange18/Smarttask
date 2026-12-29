@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState } from "react";
 import api from "../api/axios.js";
+import Button from "../components/ui/button.jsx";
 import useTheme from "../hooks/useTheme.js";
 import { initialTaskForm, taskError, taskPayload } from "../lib/tasks.js";
 
@@ -97,10 +98,10 @@ export default function TaskForm({ onClose, onSaved, editingTask }) {
         </fieldset>
         {error && <p role="alert" className="mt-4 rounded-lg bg-red-100 p-3 text-sm text-red-800">{error}</p>}
         <div className="flex justify-end gap-3 mt-6">
-          <button type="button" onClick={close} disabled={isLoading} className={`px-4 py-2 text-sm font-medium rounded-lg border transition active:scale-95 ${isDark ? "bg-[#1f202b] text-gray-200 border-[#3b3d52]" : "bg-gray-100 text-gray-700 border-gray-300"}`}>Cancel</button>
-          <button type="submit" disabled={isLoading} className="px-4 py-2 text-sm font-semibold rounded-lg text-white bg-brand-dark hover:bg-brand shadow-sm transition active:scale-95 disabled:opacity-60">
+          <Button type="button" onClick={close} disabled={isLoading} className={`px-4 py-2 text-sm font-medium rounded-lg border transition  ${isDark ? "bg-[#1f202b] text-gray-200 border-[#3b3d52]" : "bg-gray-100 text-gray-700 border-gray-300"}`}>Cancel</Button>
+          <Button type="submit" disabled={isLoading} className="px-4 py-2 text-sm font-semibold rounded-lg text-white bg-brand-dark hover:bg-brand shadow-sm transition  disabled:opacity-60">
             {isLoading ? "Saving…" : "Save Task"}
-          </button>
+          </Button>
         </div>
       </form>
     </dialog>

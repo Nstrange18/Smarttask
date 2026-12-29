@@ -3,7 +3,7 @@ import ThemeContext from "../context/themeContext";
 
 export default function ThemeProvider({ children }) {
   const [theme, setTheme] = useState(
-    localStorage.getItem("theme") || "light"
+    localStorage.getItem("theme") === "dark" ? "dark" : "light"
   );
 
   useEffect(() => {

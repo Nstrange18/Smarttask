@@ -1,6 +1,7 @@
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import api from "../api/axios";
-import swal from "sweetalert";
+import { toast } from "sonner";
+import Button from "../components/ui/button.jsx";
 import PasswordInput from "../component/PasswordInput";
 import useTheme from "../hooks/useTheme";
 import { useForm } from "react-hook-form";
@@ -8,6 +9,7 @@ import {z} from "zod";
 import { zodResolver } from "@hookform/resolvers/zod";
 
 export default function Login({ setUser }) {
+  const navigate = useNavigate();
   const { theme } = useTheme();
   const isDark = theme === "dark";
 
@@ -27,19 +29,13 @@ export default function Login({ setUser }) {
   const onSubmit = async (data) => {
     try {
       const res = await api.post("/auth/login", data);
-      swal("Welcome back!", "Login successful 🎉", "success");
-
-      setUser(res.data.user);
       localStorage.setItem("user", JSON.stringify(res.data.user));
       localStorage.setItem("token", res.data.token);
-
-      window.location.href = "/";
+      setUser(res.data.user);
+      navigate("/", { replace: true });
+      toast.success("Welcome back!");
     } catch (err) {
-      swal(
-        "Login failed",
-        err.response?.data?.message || "Something went wrong",
-        "error"
-      );
+      toast.error("Login failed", { description: err.response?.data?.message || "Please try again." });
     }
   };
 
@@ -114,10 +110,10 @@ export default function Login({ setUser }) {
             <p className="text-red-500 text-sm">{errors.password.message}</p>
           )}
 
-          <button
+          <Button
             type="submit"
             disabled={isSubmitting}
-            className={`${isSubmitting ? "cursor-not-allowed" : "cursor-pointer"}mt-3 py-3 rounded-xl font-medium text-white shadow-md transition-all duration-300
+            className={`${isSubmitting ? "cursor-not-allowed" : "cursor-pointer"} mt-3 py-3 rounded-xl font-medium text-white shadow-md transition-all duration-300
               ${
                 isDark
                   ? "bg-[#7f82ff] hover:bg-[#9a9dff]"
@@ -125,7 +121,7 @@ export default function Login({ setUser }) {
               }`}
           >
             {isSubmitting ? "Signing In..." : "Sign In"}
-          </button>
+          </Button>
         </form>
 
         <p

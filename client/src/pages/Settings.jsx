@@ -1,13 +1,20 @@
 // src/pages/Settings.jsx
 import { Icon } from "@iconify/react";
-import swal from "sweetalert";
-import { useState } from "react";
+import { toast } from "sonner";
+import { useNavigate } from "react-router-dom";
+import Button from "../components/ui/button.jsx";
+import ConfirmDialog from "../components/ui/alert-dialog.jsx";
+import { useState, useRef } from "react";
 import api from "../api/axios";
 import { deleteAccount } from "../api/user";
 import PasswordInput from "../component/PasswordInput";
 import useTheme from "../hooks/useTheme";
 
 export default function Settings() {
+  const navigate = useNavigate();
+  const [deleteOpen, setDeleteOpen] = useState(false);
+  const [savingPassword, setSavingPassword] = useState(false);
+  const passwordLock = useRef(false);
   const { theme, toggleTheme } = useTheme();
   const isDark = theme === "dark";
 
@@ -17,71 +24,45 @@ export default function Settings() {
     confirmPassword: "",
   });
 
-  const handleDeleteAccount = async () => {
-    swal({
-      title: "Delete Account?",
-      text: "This action cannot be undone. All your tasks will be deleted.",
-      icon: "warning",
-      buttons: ["Cancel", "Delete"],
-      dangerMode: true,
-    }).then(async (confirm) => {
-      if (confirm) {
-        try {
-          await deleteAccount();
+  async function handleDeleteAccount() {
+    try {
+      await deleteAccount();
+      localStorage.removeItem("token");
+      localStorage.removeItem("user");
+      navigate("/signup", { replace: true });
+      toast.success("Account deleted.");
+    } catch (error) {
+      throw new Error(error?.response?.data?.message || "Unable to delete account. Please try again.");
+    }
+  }
 
-          localStorage.removeItem("token");
-          localStorage.removeItem("user");
-
-          swal(
-            "Account deleted",
-            "Your account has been removed permanently.",
-            "success"
-          );
-
-          window.location.href = "/signup";
-        } catch (error) {
-          swal(
-            "Error",
-            error?.response?.data?.message || "Something went wrong",
-            "error"
-          );
-        }
-      }
-    });
-  };
-
-  const handlePasswordChange = async (e) => {
+  async function handlePasswordChange(e) {
     e.preventDefault();
-
+    if (passwordLock.current) return;
     if (!form.currentPassword || !form.newPassword || !form.confirmPassword) {
-      return swal("Error", "All fields are required", "error");
+      toast.error("All fields are required.");
+      return;
     }
-
     if (form.newPassword !== form.confirmPassword) {
-      return swal("Error", "New passwords do not match", "error");
+      toast.error("New passwords do not match.");
+      return;
     }
-
+    passwordLock.current = true;
+    setSavingPassword(true);
     try {
       await api.put("/auth/change-password", {
         currentPassword: form.currentPassword,
-        newPassword: form.confirmPassword,
+        newPassword: form.newPassword,
       });
-
-      swal("Success", "Password updated successfully!", "success");
-
-      setForm({
-        currentPassword: "",
-        newPassword: "",
-        confirmPassword: "",
-      });
+      toast.success("Password updated successfully.");
+      setForm({ currentPassword: "", newPassword: "", confirmPassword: "" });
     } catch (error) {
-      swal(
-        "Error",
-        error?.response?.data?.message || "Something went wrong",
-        "error"
-      );
+      toast.error(error?.response?.data?.message || "Unable to update password.");
+    } finally {
+      passwordLock.current = false;
+      setSavingPassword(false);
     }
-  };
+  }
 
   return (
     <div
@@ -140,9 +121,12 @@ export default function Settings() {
             </div>
 
             {/* TOGGLE SWITCH */}
-            <button
+            <Button
               type="button"
               onClick={toggleTheme}
+              role="switch"
+              aria-label="Dark mode"
+              aria-checked={isDark}
               className={`relative inline-flex items-center h-6 w-12 rounded-full transition-colors duration-300 ${
                 isDark ? "bg-[#4f46e5]" : "bg-gray-300"
               }`}
@@ -152,7 +136,7 @@ export default function Settings() {
                   isDark ? "translate-x-7" : "translate-x-1"
                 }`}
               />
-            </button>
+            </Button>
           </div>
         </section>
 
@@ -211,16 +195,17 @@ export default function Settings() {
                 }
               />
 
-              <button
+              <Button
                 type="submit"
+                disabled={savingPassword}
                 className={`w-full py-3 rounded-xl mt-2 font-medium cursor-pointer transition-colors duration-300 ${
                   isDark
                     ? "bg-[#4f46e5] hover:bg-[#6366f1] text-white"
                     : "bg-accent hover:bg-[#4246d2] text-white"
                 }`}
               >
-                Update Password
-              </button>
+                {savingPassword ? "Saving…" : "Update Password"}
+              </Button>
             </form>
           </div>
         </section>
@@ -243,16 +228,19 @@ export default function Settings() {
               permanently removed. This action cannot be undone.
             </p>
 
-            <button
+            <Button
               type="button"
-              onClick={handleDeleteAccount}
+              onClick={() => setDeleteOpen(true)}
               className="w-full bg-red-600 hover:bg-red-700 text-white font-semibold py-3 rounded-xl transition-colors duration-300 cursor-pointer flex items-center justify-center gap-2"
             >
               <Icon icon="mdi:trash-can" width={22} />
               Delete Account
-            </button>
+            </Button>
           </div>
         </section>
+        <ConfirmDialog open={deleteOpen} onOpenChange={setDeleteOpen}
+          title="Delete account?" description="Your account and all your tasks will be permanently deleted. This cannot be undone."
+          confirmLabel="Delete account" onConfirm={handleDeleteAccount} />
       </div>
     </div>
   );

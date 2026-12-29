@@ -1,18 +1,27 @@
-import { useState } from "react";
+import { useState, useEffect, useRef } from "react";
 import useTheme from "../hooks/useTheme";
 import { updateProfile } from "../api/user";
-import swal from "sweetalert";
+import { toast } from "sonner";
+import Button from "../components/ui/button.jsx";
 
 export default function Profile({ user, setUser }) {
   const { theme } = useTheme();
   const isDark = theme === "dark";
 
   const [form, setForm] = useState({
-    name: user?.name,
-    email: user?.email,
+    name: user?.name || "",
+    email: user?.email || "",
     profilePhoto: null,
   });
   const [isLoading, setIsLoading] = useState(false);
+  const [previewUrl, setPreviewUrl] = useState(null);
+  const saving = useRef(false);
+  useEffect(() => {
+    if (!form.profilePhoto) { setPreviewUrl(null); return; }
+    const url = URL.createObjectURL(form.profilePhoto);
+    setPreviewUrl(url);
+    return () => URL.revokeObjectURL(url);
+  }, [form.profilePhoto]);
 
   const handleChange = (e) => {
     setForm({ ...form, [e.target.name]: e.target.value });
@@ -24,6 +33,8 @@ export default function Profile({ user, setUser }) {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    if (saving.current) return;
+    saving.current = true;
 
     const data = new FormData();
     data.append("name", form.name);
@@ -36,15 +47,13 @@ export default function Profile({ user, setUser }) {
       const res = await updateProfile(data);
       localStorage.setItem("user", JSON.stringify(res.data));
       setUser(res.data);
+      setForm(prev => ({ ...prev, profilePhoto: null }));
 
-      swal("Profile Updated", "Your profile is now up-to-date!", "success");
+      toast.success("Profile updated", { description: "Your changes have been saved." });
     } catch (err) {
-      swal(
-        "Update failed",
-        err.response?.data?.message || "Something went wrong",
-        "error"
-      );
+      toast.error("Update failed", { description: err.response?.data?.message || "Please try again." });
     } finally {
+      saving.current = false;
       setIsLoading(false);
     }
   };
@@ -76,11 +85,7 @@ export default function Profile({ user, setUser }) {
           <div className="flex justify-center mb-6">
             <div className="relative">
               <img
-                src={
-                  form.profilePhoto
-                    ? URL.createObjectURL(form.profilePhoto)
-                    : user.profilePic || "/default-avatar.png"
-                }
+                src={previewUrl || user?.profilePic || "/default-avatar.png"}
                 alt="profile"
                 className={`w-36 h-36 rounded-full object-cover shadow-md border-4 
                 ${
@@ -123,6 +128,8 @@ export default function Profile({ user, setUser }) {
             {/* Name */}
             <input
               name="name"
+              aria-label="Name"
+              required
               value={form.name}
               onChange={handleChange}
               placeholder="Name"
@@ -138,6 +145,9 @@ export default function Profile({ user, setUser }) {
             {/* Email */}
             <input
               name="email"
+              type="email"
+              aria-label="Email"
+              required
               value={form.email}
               onChange={handleChange}
               placeholder="Email"
@@ -151,7 +161,9 @@ export default function Profile({ user, setUser }) {
             />
 
             {/* Submit Button */}
-            <button
+            <Button
+              type="submit"
+              disabled={isLoading}
               className={`w-full mt-4 py-3 rounded-xl font-medium text-white shadow-md transition
                 ${
                   isDark
@@ -160,7 +172,7 @@ export default function Profile({ user, setUser }) {
                 }`}
             >
               {isLoading ? "Updating..." : "Update Profile"}
-            </button>
+            </Button>
           </form>
         </div>
       </div>

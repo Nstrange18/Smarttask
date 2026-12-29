@@ -1,9 +1,13 @@
 import Navbar from "../component/Navbar.jsx";
 import { useState, useEffect, useRef } from "react";
-import { FiEdit, FiTrash2, FiPlus } from "react-icons/fi";
+import { FiEdit, FiTrash2, FiPlus, FiCheck } from "react-icons/fi";
 import TaskForm from "./TaskForm.jsx";
 import api from "../api/axios.js";
-import swal from "sweetalert";
+import { toast } from "sonner";
+import { AnimatePresence, motion as Motion, useReducedMotion } from "motion/react";
+import Button from "../components/ui/button.jsx";
+import ConfirmDialog from "../components/ui/alert-dialog.jsx";
+import { cardVariants, motionSettings } from "../lib/motion.js";
 import useTheme from "../hooks/useTheme.js";
 import { displayDueDate, filterTasks, highlightParts, taskError, upsertTask } from "../lib/tasks.js";
 
@@ -12,7 +16,8 @@ const TaskList = ({ initialCreateOpen = false }) => {
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
   const [retry, setRetry] = useState(0);
-  const [notice, setNotice] = useState(null);
+  const [deleteTask, setDeleteTask] = useState(null);
+  const reduced = useReducedMotion();
   const [isModalOpen, setIsModalOpen] = useState(initialCreateOpen);
   const [editingTask, setEditingTask] = useState(null);
   const [searchTerm, setSearchTerm] = useState("");
@@ -50,21 +55,12 @@ const TaskList = ({ initialCreateOpen = false }) => {
     if (actionLock.current) return;
     actionLock.current = true;
     setBusyTask(id);
-    setNotice(null);
     try {
-      const confirmed = await swal({
-        title: "Delete Task?",
-        text: "You cannot undo this action.",
-        icon: "warning",
-        buttons: true,
-        dangerMode: true,
-      });
-      if (!confirmed) return;
       await api.delete(`/tasks/${id}`);
       setTasks(prev => prev.filter(task => task._id !== id));
-      setNotice({ type: "success", message: "Task deleted." });
+      toast.success("Task deleted.");
     } catch (error) {
-      setNotice({ type: "error", message: taskError(error, "Unable to delete task. Please try again.") });
+      throw new Error(taskError(error, "Unable to delete task. Please try again."));
     } finally {
       actionLock.current = false;
       setBusyTask(null);
@@ -75,14 +71,13 @@ const TaskList = ({ initialCreateOpen = false }) => {
     if (actionLock.current) return;
     actionLock.current = true;
     setBusyTask(id);
-    setNotice(null);
     try {
       const { data } = await api.put(`/tasks/${id}`, { status });
       if (!data || data._id !== id) throw new Error("Invalid task response");
       setTasks(prev => upsertTask(prev, data));
-      setNotice({ type: "success", message: "Task completed. Great work!" });
+      toast.success("Task completed", { description: "Great work! Keep it going." });
     } catch (error) {
-      setNotice({ type: "error", message: taskError(error, "Unable to update task. Please try again.") });
+      toast.error(taskError(error, "Unable to update task. Please try again."));
     } finally {
       actionLock.current = false;
       setBusyTask(null);
@@ -97,7 +92,7 @@ const TaskList = ({ initialCreateOpen = false }) => {
 
   function handleSaved(task) {
     setTasks(prev => upsertTask(prev, task));
-    setNotice({ type: "success", message: editingTask ? "Task updated." : "Task created." });
+    toast.success(editingTask ? "Task updated." : "Task created.");
     setIsModalOpen(false);
   }
 
@@ -126,24 +121,27 @@ const TaskList = ({ initialCreateOpen = false }) => {
             sortType={sortType}
           />
 
-          {notice && <p role={notice.type === "error" ? "alert" : "status"} className={`mx-5 mt-4 rounded-lg px-4 py-3 text-sm ${notice.type === "error" ? "bg-red-100 text-red-800" : "bg-emerald-100 text-emerald-800"}`}>{notice.message}</p>}
           {/* Loading, failure and empty are deliberately distinct. */}
           {loading ? (
             <p role="status" className="py-8 text-center">Loading tasks…</p>
           ) : loadError ? (
             <div className="py-8 text-center" role="alert">
               <p>{loadError}</p>
-              <button type="button" className="mt-3 btn btn-primary" onClick={() => setRetry(n => n + 1)}>Retry</button>
+              <Button variant="primary" className="mt-3" onClick={() => setRetry(n => n + 1)}>Retry</Button>
             </div>
-          ) : processedTasks.length === 0 ? (
-            <p className="pt-6 text-center text-[#6668a3] font-medium">
-              {tasks.length ? "No tasks match your filters." : "No tasks yet. Create your first task."}
-            </p>
           ) : (
-            processedTasks.map((task) => (
-              <div
+            <>
+            <AnimatePresence initial={false}>
+            {processedTasks.map((task) => (
+              <Motion.article
+                layout={!reduced}
+                variants={cardVariants}
+                initial={reduced ? false : "initial"}
+                animate="animate"
+                exit={reduced ? undefined : "exit"}
+                transition={motionSettings.spring}
                 key={task._id}
-                className={`rounded-xl w-[90%] mx-auto p-5 mt-5 transition-all border
+                className={`st-task-card ${task.status === "Completed" ? "st-task-complete" : ""} rounded-xl w-[90%] mx-auto p-5 mt-5 border
                 ${
                   isDark
                     ? "bg-[#1b1e2d] border-[#2c3150]"
@@ -151,9 +149,9 @@ const TaskList = ({ initialCreateOpen = false }) => {
                 }`}
               >
                 <div className="flex justify-between items-start">
-                  <div className="flex flex-col gap-1">
+                  <div className="flex flex-col gap-1 min-w-0">
                     <h3
-                      className={`text-[1.25rem] font-semibold ${
+                      className={`text-[1.25rem] font-semibold break-words ${
                         isDark ? "text-[#b8b9ff]" : "text-accent"
                       }`}
                     >
@@ -184,7 +182,10 @@ const TaskList = ({ initialCreateOpen = false }) => {
                             : "text-[#6668a3]"
                         }
                       >
-                        Status: {task.status}
+                        <span className="inline-flex items-center gap-1">
+                          {task.status === "Completed" && <Motion.span initial={reduced ? false : { scale: 0.65, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={motionSettings.spring}><FiCheck aria-hidden="true" /></Motion.span>}
+                          Status: {task.status}
+                        </span>
                       </p>
 
                       <p
@@ -201,7 +202,7 @@ const TaskList = ({ initialCreateOpen = false }) => {
                     </div>
 
                     {task.status !== "Completed" && (
-                      <button
+                      <Button
                         className={`mt-3 px-3 py-1 rounded-lg font-medium transition-all 
                         ${
                           isDark
@@ -212,28 +213,31 @@ const TaskList = ({ initialCreateOpen = false }) => {
                         onClick={() => handleComplete(task._id, "Completed")}
                       >
                         {busyTask === task._id ? "Working…" : "Mark Complete"}
-                      </button>
+                      </Button>
                     )}
                   </div>
 
                   {/* ACTIONS */}
-                  <div className="flex flex-col gap-3">
-                    <button type="button" aria-label={`Edit ${task.title}`} disabled={busyTask !== null} onClick={() => handleEdit(task)} className="p-2 text-blue-500 rounded hover:bg-blue-500/10 active:scale-95 transition"><FiEdit aria-hidden="true" /></button>
-                    <button type="button" aria-label={`Delete ${task.title}`} disabled={busyTask !== null} onClick={() => handleDelete(task._id)} className="p-2 text-red-500 rounded hover:bg-red-500/10 active:scale-95 transition"><FiTrash2 aria-hidden="true" /></button>
+                  <div className="flex flex-col gap-3 shrink-0">
+                    <Button aria-label={`Edit ${task.title}`} disabled={busyTask !== null} onClick={() => handleEdit(task)} className="p-2 text-blue-500 rounded hover:bg-blue-500/10  transition"><FiEdit aria-hidden="true" /></Button>
+                    <Button aria-label={`Delete ${task.title}`} disabled={busyTask !== null} onClick={() => setDeleteTask(task)} className="p-2 text-red-500 rounded hover:bg-red-500/10  transition"><FiTrash2 aria-hidden="true" /></Button>
                   </div>
                 </div>
-              </div>
-            ))
+              </Motion.article>
+            ))}
+            </AnimatePresence>
+            {processedTasks.length === 0 && (
+              <p className="pt-6 text-center st-muted font-medium">
+                {tasks.length ? "No tasks match your filters." : "No tasks yet. Create your first task."}
+              </p>
+            )}
+            </>
           )}
 
           {/* ADD BUTTON */}
-          <button
-            className={`fixed bottom-8 right-10 p-5 rounded-full shadow-lg transition-all 
-              ${
-                isDark
-                  ? "bg-[#7f82ff] hover:bg-[#9a9dff]"
-                  : "bg-brand hover:bg-[#6267f3]"
-              } text-white hover:scale-110`}
+          <Button
+            variant="primary"
+            className="fixed bottom-8 right-5 sm:right-10 p-4 !rounded-full shadow-lg"
             type="button"
             aria-label="Create task"
             disabled={loading || Boolean(loadError) || busyTask !== null}
@@ -243,8 +247,17 @@ const TaskList = ({ initialCreateOpen = false }) => {
             }}
           >
             <FiPlus size={24} />
-          </button>
+          </Button>
         </div>
+
+        <ConfirmDialog
+          open={Boolean(deleteTask)}
+          onOpenChange={open => { if (!open) setDeleteTask(null); }}
+          title="Delete task?"
+          description={deleteTask ? `“${deleteTask.title}” will be permanently deleted. This cannot be undone.` : ""}
+          confirmLabel="Delete task"
+          onConfirm={() => handleDelete(deleteTask._id)}
+        />
 
         {/* MODAL */}
         {isModalOpen && !loading && !loadError && (

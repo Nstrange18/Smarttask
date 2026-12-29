@@ -1,0 +1,58 @@
+/* SmartTask 2.0 shared tokens. New screens should consume these semantic roles. */
+:root {
+  color-scheme: light;
+  --st-background: #f5f5fa;
+  --st-surface: #ffffff;
+  --st-text: #20223a;
+  --st-muted: #63657a;
+  --st-border: #e0e1ed;
+  --st-primary: #5654c2;
+  --st-primary-hover: #4541a9;
+  --st-ring: #706ce0;
+  --st-destructive: #b91c1c;
+  --st-error: #b42318;
+  --st-radius: 12px;
+  --st-shadow: 0 18px 60px rgb(31 27 67 / 14%);
+  --st-quick: .16s;
+  --st-settle: .28s;
+  --st-ease: cubic-bezier(.22,1,.36,1);
+}
+html.dark {
+  color-scheme: dark;
+  --st-background: #0e1020;
+  --st-surface: #191b2f;
+  --st-text: #f0f0fa;
+  --st-muted: #b4b5cb;
+  --st-border: #333651;
+  --st-primary: #827ff3;
+  --st-primary-hover: #9794ff;
+  --st-ring: #a5a2ff;
+  --st-destructive: #b91c1c;
+  --st-error: #fda4af;
+  --st-shadow: 0 18px 60px rgb(0 0 0 / 38%);
+}
+.st-muted { color: var(--st-muted); }
+.st-error { color: var(--st-error); }
+.st-motion-button { cursor: pointer; }
+.st-motion-button:disabled { opacity: .55; cursor: not-allowed; }
+.st-button { display: inline-flex; align-items: center; justify-content: center; gap: .5rem; min-height: 42px; padding: .625rem 1rem; border-radius: var(--st-radius); font-weight: 600; font-size: .875rem; border: 1px solid transparent; transition: background-color var(--st-quick), box-shadow var(--st-quick), color var(--st-quick); }
+.st-button-primary { background: var(--st-primary); color: white; }
+html.dark .st-button-primary { color: #10102a; }
+.st-button-primary:hover:not(:disabled) { background: var(--st-primary-hover); box-shadow: 0 5px 18px rgb(97 88 210 / 25%); }
+.st-button-secondary { background: var(--st-surface); border-color: var(--st-border); color: var(--st-text); }
+.st-button-secondary:hover:not(:disabled), .st-button-ghost:hover:not(:disabled) { background: var(--st-background); }
+.st-button-destructive { background: var(--st-destructive); color: white; }
+.st-button-destructive:hover:not(:disabled) { background: #991b1b; }
+.st-button-ghost { background: transparent; color: var(--st-text); }
+:where(button, a, input, select, textarea):focus-visible { outline: 2px solid var(--st-ring); outline-offset: 3px; }
+.st-dialog-overlay { position: fixed; inset: 0; z-index: 2000; background: rgb(9 10 24 / 58%); backdrop-filter: blur(4px); animation: st-fade var(--st-quick) var(--st-ease); }
+.st-dialog-content { position: fixed; z-index: 2001; top: 50%; left: 50%; translate: -50% -50%; width: min(440px, calc(100% - 32px)); max-height: 90dvh; overflow: auto; border: 1px solid var(--st-border); border-radius: 18px; background: var(--st-surface); color: var(--st-text); padding: 24px; box-shadow: var(--st-shadow); animation: st-dialog-in var(--st-settle) var(--st-ease); }
+.st-toast { font-family: inherit; border-radius: var(--st-radius) !important; box-shadow: var(--st-shadow) !important; }
+.st-task-card { border-color: var(--st-border); transition: background-color var(--st-quick), border-color var(--st-quick), box-shadow var(--st-quick); }
+.st-task-card:hover { box-shadow: 0 5px 20px rgb(56 51 117 / 9%); border-color: var(--st-ring); }
+.st-task-complete { border-color: #22a06b; }
+@keyframes st-fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes st-dialog-in { from { opacity: 0; transform: translateY(8px) scale(.96); } to { opacity: 1; transform: translateY(0) scale(1); } }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
+}

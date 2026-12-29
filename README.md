@@ -61,7 +61,7 @@ In a separate terminal, start the frontend:
 
 ```sh
 cd client
-npm install
+npm ci
 npm run dev
 ```
 
@@ -77,7 +77,30 @@ The server permits the local frontend origin `http://localhost:5173`. Inspect th
 
 ## Validation and limitations
 
-From `client/`, run `npm run lint` and `npm run build`. The server's current test script is a placeholder, not a passing automated suite. No fresh runtime or deployment test is claimed here.
+SmartTask 2.0 development includes a dedicated regression suite and a shared, theme-aware interaction system. These changes are on development branches; the production demo may not reflect them.
+
+```sh
+# From client/
+npm ci
+npm run lint
+npm test
+npm run build
+npx playwright install chromium
+npm run test:e2e
+
+# From server/
+npm ci
+npm test
+```
+
+The frontend unit suite covers data normalization, filtering, sorting and literal search. The backend unit suite checks ownership-scoped task operations and input validation using a mocked model. Playwright scenarios use a mock API and isolated browser state; they do not use production accounts or databases. A real API/database integration run and production deployment remain separate verification steps.
+
+### Shared UI and motion
+
+- `client/src/design-system.css`: semantic light/dark design tokens and CSS motion timings.
+- `client/src/lib/motion.js`: centralized spring and card transition presets.
+- `client/src/components/ui/`: animated button, Sonner toaster and Radix-based confirmation dialog.
+- Respect the user's reduced-motion preference; reserve animated effects for state changes and meaningful feedback.
 
 ## Author
 
