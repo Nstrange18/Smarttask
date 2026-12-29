@@ -55,7 +55,7 @@ npm ci
 node index.js
 ```
 
-Create a local `server/.env` before starting the server, with `MONGO_URI` and a strong development-only `JWT_SECRET`. Configure `CLOUDINARY_URL` if needed for media functionality. The API defaults to port 5000. Never commit credentials or use production data for local testing.
+Create a local `server/.env` before starting the server, with `MONGO_URI` and a strong development-only `JWT_SECRET`. Configure `CLOUDINARY_URL` for an authorized development Cloudinary environment: the current backend initializes this integration during startup, so the variable must be present before launching the API. The API defaults to port 5000. Never commit credentials or use production data for local testing.
 
 In a separate terminal, start the frontend:
 
