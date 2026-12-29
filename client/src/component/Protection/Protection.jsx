@@ -1,15 +1,5 @@
-import React from 'react'
+import { Navigate } from "react-router-dom";
 
-const Protection = ({children}) => {
-  const token = localStorage.getItem("token");
-
-  if (!token) {
-    window.location.href = "/login";
-    return null; // Prevent rendering while redirecting
-  }
-  return (
-    <>{children}</>
-  )
+export default function Protection({ children }) {
+  return localStorage.getItem("token") ? children : <Navigate to="/login" replace />;
 }
-
-export default Protection

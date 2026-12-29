@@ -1,0 +1,46 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { filterTasks, highlightParts, initialTaskForm, taskPayload, upsertTask, taskError, displayDueDate } from "../src/lib/tasks.js";
+
+const tasks = [
+  { _id: "a", title: "Plan [work]", description: null, status: "Pending", priority: "Low", dueDate: null },
+  { _id: "b", title: "Review", description: "work", status: "Pending", priority: "High", dueDate: "2026-12-29" },
+  { _id: "c", title: "Done", description: "work", status: "Completed", priority: "Medium", dueDate: "2026-12-28" },
+];
+test("search is case-insensitive and safely handles a missing description", () => {
+  assert.deepEqual(filterTasks(tasks, " WORK ").map(t => t._id), ["a", "b", "c"]);
+  assert.deepEqual(filterTasks(tasks, "[").map(t => t._id), ["a"]);
+});
+test("filters combine with search without mutating initial task data", () => {
+  assert.deepEqual(filterTasks(tasks, "work", { status: "Pending", priority: "High" }).map(t => t._id), ["b"]);
+  assert.deepEqual(filterTasks(tasks, "", {}, "priority").map(t => t._id), ["b", "c", "a"]);
+  assert.equal(tasks[0]._id, "a");
+});
+test("missing dates sort last in either direction", () => {
+  assert.deepEqual(filterTasks(tasks, "", {}, "dateAsc").map(t => t._id), ["c", "b", "a"]);
+  assert.deepEqual(filterTasks(tasks, "", {}, "dateDesc").map(t => t._id), ["b", "c", "a"]);
+});
+test("highlighting is literal and highlights every repeated match", () => {
+  assert.deepEqual(highlightParts("A [x] [X]", "[x]").filter(p => p.match).map(p => p.text), ["[x]", "[X]"]);
+  assert.equal(highlightParts("a\\b", "\\").filter(p => p.match).length, 1);
+  assert.equal(highlightParts(null, "(").filter(p => p.match).length, 0);
+});
+test("editable payload excludes server-controlled fields and normalizes optional values", () => {
+  assert.deepEqual(taskPayload({ _id: "a", user: "other", title: " Task ", description: null, dueDate: "2026-12-29T00:00:00.000Z", status: "Pending", priority: "High" }), {
+    title: "Task", description: "", dueDate: "2026-12-29", status: "Pending", priority: "High",
+  });
+  assert.equal(initialTaskForm(null).priority, "Medium");
+  assert.throws(() => taskPayload({ title: " " }), /title/);
+});
+test("persisted responses update or insert exactly one task", () => {
+  assert.equal(upsertTask(tasks, { ...tasks[0], status: "Completed" })[0].status, "Completed");
+  assert.equal(upsertTask(tasks, { _id: "d" })[0]._id, "d");
+  assert.throws(() => upsertTask(tasks, null));
+  assert.equal(tasks[0].status, "Pending");
+});
+test("error messages and date presentation are safe for absent data", () => {
+  assert.equal(taskError({ response: { data: { error: "Not found" } } }, "Fallback"), "Not found");
+  assert.equal(taskError(new Error(), "Fallback"), "Fallback");
+  assert.equal(displayDueDate(null), "No date");
+  assert.equal(displayDueDate("invalid"), "No date");
+});

@@ -1,120 +1,108 @@
 import Navbar from "../component/Navbar.jsx";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { FiEdit, FiTrash2, FiPlus } from "react-icons/fi";
 import TaskForm from "./TaskForm.jsx";
 import api from "../api/axios.js";
 import swal from "sweetalert";
 import useTheme from "../hooks/useTheme.js";
+import { displayDueDate, filterTasks, highlightParts, taskError, upsertTask } from "../lib/tasks.js";
 
-const TaskList = ({ tasks: initialTasks, refresh }) => {
-  const [isModalOpen, setIsModalOpen] = useState(false);
+const TaskList = ({ initialCreateOpen = false }) => {
+  const [tasks, setTasks] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState("");
+  const [retry, setRetry] = useState(0);
+  const [notice, setNotice] = useState(null);
+  const [isModalOpen, setIsModalOpen] = useState(initialCreateOpen);
   const [editingTask, setEditingTask] = useState(null);
   const [searchTerm, setSearchTerm] = useState("");
-  const [filteredTasks, setFilteredTasks] = useState(initialTasks);
   const [filters, setFilters] = useState({ status: "", priority: "" });
   const [sortType, setSortType] = useState("");
+  const [busyTask, setBusyTask] = useState(null);
+  const actionLock = useRef(false);
 
   const { theme } = useTheme();
   const isDark = theme === "dark";
 
-  // ========== FILTER HANDLERS ==========
-  const handleFilter = (type, value) => {
-    setFilters((prev) => ({ ...prev, [type]: value }));
-  };
-
-  const handleSort = (type) => setSortType(type);
-
-  // Apply filters + sorting
-  const processedTasks = filteredTasks
-    .filter((task) => {
-      const statusMatch = !filters.status || task.status === filters.status;
-      const priorityMatch =
-        !filters.priority || task.priority === filters.priority;
-      return statusMatch && priorityMatch;
-    })
-    .sort((a, b) => {
-      if (sortType === "dateAsc") return new Date(a.dueDate) - new Date(b.dueDate);
-      if (sortType === "dateDesc") return new Date(b.dueDate) - new Date(a.dueDate);
-      if (sortType === "priority") {
-        const order = { High: 3, Medium: 2, Low: 1 };
-        return order[b.priority] - order[a.priority];
-      }
-      return 0;
-    });
-
-  // ========== SEARCH LOGIC ==========
   useEffect(() => {
-    if (!searchTerm.trim()) {
-      setFilteredTasks(initialTasks);
-      return;
-    }
-
-    const lower = searchTerm.toLowerCase();
-    const results = initialTasks.filter(
-      (task) =>
-        task.title.toLowerCase().includes(lower) ||
-        task.description.toLowerCase().includes(lower)
-    );
-
-    setFilteredTasks(results);
-  }, [initialTasks, searchTerm]);
-
-  const handleSearch = (term) => setSearchTerm(term);
-
-  const highlightText = (text, searchTerm) => {
-    if (!searchTerm) return text;
-    const regex = new RegExp(`(${searchTerm})`, "gi");
-    const parts = text.split(regex);
-
-    return parts.map((part, i) =>
-      regex.test(part) ? (
-        <span key={i} className="bg-[#cfd2ff]/40 text-[#6b6fff] font-semibold px-1 rounded">
-          {part}
-        </span>
-      ) : (
-        part
-      )
-    );
-  };
-
-  // ========== CRUD ==========
-  const handleDelete = (id) => {
-    swal({
-      title: "Delete Task?",
-      text: "You cannot undo this action.",
-      icon: "warning",
-      buttons: true,
-      dangerMode: true,
-    }).then(async (deleteNow) => {
-      if (deleteNow) {
-        await api.delete(`/tasks/${id}`);
-        refresh();
-        swal("Deleted!", "Task removed successfully.", "success");
-      }
+    const controller = new AbortController();
+    setLoading(true);
+    setLoadError("");
+    api.get("/tasks", { signal: controller.signal }).then(({ data }) => {
+      if (controller.signal.aborted) return;
+      if (!Array.isArray(data)) throw new Error("Invalid task list response");
+      setTasks(data);
+    }).catch(error => {
+      if (!controller.signal.aborted) setLoadError(taskError(error, "Unable to load tasks. Please try again."));
+    }).finally(() => {
+      if (!controller.signal.aborted) setLoading(false);
     });
-  };
+    return () => controller.abort();
+  }, [retry]);
 
-  const handleComplete = async (id, status) => {
-    swal("Task Completed!", "Great work ✔", "success");
-    await api.put(`/tasks/${id}`, { status });
-    refresh();
-  };
+  const processedTasks = filterTasks(tasks, searchTerm, filters, sortType);
+  const handleFilter = (type, value) => setFilters(prev => ({ ...prev, [type]: value }));
+  const highlightText = value => highlightParts(value, searchTerm).map((part, i) => (
+    part.match ? <mark key={i} className="bg-[#cfd2ff]/40 text-[#6b6fff] font-semibold rounded">{part.text}</mark> : part.text
+  ));
 
-  const handleEdit = (task) => {
+  async function handleDelete(id) {
+    if (actionLock.current) return;
+    actionLock.current = true;
+    setBusyTask(id);
+    setNotice(null);
+    try {
+      const confirmed = await swal({
+        title: "Delete Task?",
+        text: "You cannot undo this action.",
+        icon: "warning",
+        buttons: true,
+        dangerMode: true,
+      });
+      if (!confirmed) return;
+      await api.delete(`/tasks/${id}`);
+      setTasks(prev => prev.filter(task => task._id !== id));
+      setNotice({ type: "success", message: "Task deleted." });
+    } catch (error) {
+      setNotice({ type: "error", message: taskError(error, "Unable to delete task. Please try again.") });
+    } finally {
+      actionLock.current = false;
+      setBusyTask(null);
+    }
+  }
+
+  async function handleComplete(id, status) {
+    if (actionLock.current) return;
+    actionLock.current = true;
+    setBusyTask(id);
+    setNotice(null);
+    try {
+      const { data } = await api.put(`/tasks/${id}`, { status });
+      if (!data || data._id !== id) throw new Error("Invalid task response");
+      setTasks(prev => upsertTask(prev, data));
+      setNotice({ type: "success", message: "Task completed. Great work!" });
+    } catch (error) {
+      setNotice({ type: "error", message: taskError(error, "Unable to update task. Please try again.") });
+    } finally {
+      actionLock.current = false;
+      setBusyTask(null);
+    }
+  }
+
+  function handleEdit(task) {
+    if (actionLock.current) return;
     setEditingTask(task);
     setIsModalOpen(true);
-  };
+  }
+
+  function handleSaved(task) {
+    setTasks(prev => upsertTask(prev, task));
+    setNotice({ type: "success", message: editingTask ? "Task updated." : "Task created." });
+    setIsModalOpen(false);
+  }
 
   return (
     <div>
-      {/* overlay */}
-      {isModalOpen && (
-        <div
-          className="fixed top-0 left-20 w-[calc(100%-5rem)] h-full bg-black/40 backdrop-blur-sm z-50"
-          onClick={() => setIsModalOpen(false)}
-        />
-      )}
-
       {/* MAIN WRAPPER */}
       <div
         className={`w-full min-h-screen flex flex-col items-center pb-10 transition-colors duration-300 
@@ -130,17 +118,26 @@ const TaskList = ({ tasks: initialTasks, refresh }) => {
           ${isDark ? "bg-[#141726]" : "bg-white"}`}
         >
           <Navbar
-            onSearch={handleSearch}
+            onSearch={setSearchTerm}
+            searchTerm={searchTerm}
             onFilter={handleFilter}
-            onSort={handleSort}
+            onSort={setSortType}
             filters={filters}
             sortType={sortType}
           />
 
-          {/* EMPTY STATE */}
-          {processedTasks.length === 0 ? (
+          {notice && <p role={notice.type === "error" ? "alert" : "status"} className={`mx-5 mt-4 rounded-lg px-4 py-3 text-sm ${notice.type === "error" ? "bg-red-100 text-red-800" : "bg-emerald-100 text-emerald-800"}`}>{notice.message}</p>}
+          {/* Loading, failure and empty are deliberately distinct. */}
+          {loading ? (
+            <p role="status" className="py-8 text-center">Loading tasks…</p>
+          ) : loadError ? (
+            <div className="py-8 text-center" role="alert">
+              <p>{loadError}</p>
+              <button type="button" className="mt-3 btn btn-primary" onClick={() => setRetry(n => n + 1)}>Retry</button>
+            </div>
+          ) : processedTasks.length === 0 ? (
             <p className="pt-6 text-center text-[#6668a3] font-medium">
-              No matching tasks found.
+              {tasks.length ? "No tasks match your filters." : "No tasks yet. Create your first task."}
             </p>
           ) : (
             processedTasks.map((task) => (
@@ -160,7 +157,7 @@ const TaskList = ({ tasks: initialTasks, refresh }) => {
                         isDark ? "text-[#b8b9ff]" : "text-accent"
                       }`}
                     >
-                      {highlightText(task.title, searchTerm)}
+                      {highlightText(task.title)}
                     </h3>
 
                     <p
@@ -168,16 +165,14 @@ const TaskList = ({ tasks: initialTasks, refresh }) => {
                         isDark ? "text-gray-300" : "text-gray-700"
                       }`}
                     >
-                      {highlightText(task.description, searchTerm)}
+                      {highlightText(task.description)}
                     </p>
 
                     {/* META */}
                     <div className="text-sm mt-2 space-y-1">
                       <p className={isDark ? "text-gray-400" : "text-gray-500"}>
                         <span className="font-medium text-[#6668a3]">Due:</span>{" "}
-                        {task.dueDate
-                          ? new Date(task.dueDate).toDateString()
-                          : "No date"}
+                        {displayDueDate(task.dueDate)}
                       </p>
 
                       <p
@@ -213,23 +208,18 @@ const TaskList = ({ tasks: initialTasks, refresh }) => {
                             ? "bg-[#4f52d3]/30 text-[#878bff] hover:bg-[#5d60f0]/40"
                             : "bg-brand/20 text-[#5e62ce] hover:bg-brand/40"
                         }`}
+                        disabled={busyTask !== null}
                         onClick={() => handleComplete(task._id, "Completed")}
                       >
-                        Mark Complete
+                        {busyTask === task._id ? "Working…" : "Mark Complete"}
                       </button>
                     )}
                   </div>
 
                   {/* ACTIONS */}
                   <div className="flex flex-col gap-3">
-                    <FiEdit
-                      className="text-blue-500 cursor-pointer hover:scale-110 transition"
-                      onClick={() => handleEdit(task)}
-                    />
-                    <FiTrash2
-                      className="text-red-500 cursor-pointer hover:scale-110 transition"
-                      onClick={() => handleDelete(task._id)}
-                    />
+                    <button type="button" aria-label={`Edit ${task.title}`} disabled={busyTask !== null} onClick={() => handleEdit(task)} className="p-2 text-blue-500 rounded hover:bg-blue-500/10 active:scale-95 transition"><FiEdit aria-hidden="true" /></button>
+                    <button type="button" aria-label={`Delete ${task.title}`} disabled={busyTask !== null} onClick={() => handleDelete(task._id)} className="p-2 text-red-500 rounded hover:bg-red-500/10 active:scale-95 transition"><FiTrash2 aria-hidden="true" /></button>
                   </div>
                 </div>
               </div>
@@ -244,6 +234,9 @@ const TaskList = ({ tasks: initialTasks, refresh }) => {
                   ? "bg-[#7f82ff] hover:bg-[#9a9dff]"
                   : "bg-brand hover:bg-[#6267f3]"
               } text-white hover:scale-110`}
+            type="button"
+            aria-label="Create task"
+            disabled={loading || Boolean(loadError) || busyTask !== null}
             onClick={() => {
               setEditingTask(null);
               setIsModalOpen(true);
@@ -254,15 +247,13 @@ const TaskList = ({ tasks: initialTasks, refresh }) => {
         </div>
 
         {/* MODAL */}
-        {isModalOpen && (
-          <div className="fixed inset-0 flex items-center justify-center z-100">
-            <TaskForm
-              isModalOpen={isModalOpen}
-              setIsModalOpen={setIsModalOpen}
-              refresh={refresh}
-              editingTask={editingTask}
-            />
-          </div>
+        {isModalOpen && !loading && !loadError && (
+          <TaskForm
+            key={editingTask?._id || "new"}
+            onClose={() => setIsModalOpen(false)}
+            onSaved={handleSaved}
+            editingTask={editingTask}
+          />
         )}
       </div>
     </div>

@@ -5,6 +5,7 @@ import useTheme from "../hooks/useTheme";
 
 export default function Navbar({
   onSearch,
+  searchTerm,
   onFilter,
   onSort,
   filters,
@@ -13,7 +14,8 @@ export default function Navbar({
   const { theme } = useTheme();
   const isDark = theme === "dark";
   const [selectedDate] = useState(new Date());
-  const user = JSON.parse(localStorage.getItem("user"));
+  let user;
+  try { user = JSON.parse(localStorage.getItem("user")); } catch { user = null; }
 
   return (
     <div
@@ -30,6 +32,7 @@ export default function Navbar({
         <div className="flex flex-col sm:flex-row items-center gap-3">
           <img
             src={user?.profilePic || "/default-avatar.png"}
+            alt=""
             className="w-16 h-16 sm:w-20 sm:h-20 rounded-full border-2 border-white object-cover"
           />
           <div>
@@ -44,6 +47,8 @@ export default function Navbar({
         <input
           type="text"
           placeholder="Search..."
+          aria-label="Search tasks"
+          value={searchTerm}
           onChange={(e) => onSearch(e.target.value)}
           className={`
             w-full px-3 py-2 rounded-lg border
@@ -64,7 +69,7 @@ export default function Navbar({
       </div>
 
       {/* ========== DATE BUTTON ========== */}
-      <button
+      <div
         className={`
           w-full flex items-center justify-center gap-2 px-3 py-2 rounded-lg 
           ${isDark ? "bg-white/10 text-white" : "bg-white text-gray-700"}
@@ -72,14 +77,14 @@ export default function Navbar({
       >
         <FaCalendarAlt />
         <span>{selectedDate.toDateString().slice(0, 10)}</span>
-      </button>
+      </div>
 
       {/* ========== FILTER GRID ========== */}
       <div className="grid grid-cols-2 sm:flex sm:flex-row gap-4 text-sm mt-2">
         {/* STATUS FILTER */}
         <div className="flex flex-col">
-          <label className="text-xs opacity-70">Status</label>
-          <select
+          <label htmlFor="task-status" className="text-xs opacity-70">Status</label>
+          <select id="task-status"
             value={filters.status}
             onChange={(e) => onFilter("status", e.target.value)}
             className={`px-3 py-2 rounded-lg shadow-sm border 
@@ -98,8 +103,8 @@ export default function Navbar({
 
         {/* PRIORITY FILTER */}
         <div className="flex flex-col">
-          <label className="text-xs opacity-70">Priority</label>
-          <select
+          <label htmlFor="task-priority" className="text-xs opacity-70">Priority</label>
+          <select id="task-priority"
             value={filters.priority}
             onChange={(e) => onFilter("priority", e.target.value)}
             className={`px-3 py-2 rounded-lg shadow-sm border 
@@ -119,8 +124,8 @@ export default function Navbar({
 
         {/* SORT */}
         <div className="flex flex-col">
-          <label className="text-xs opacity-70">Sort</label>
-          <select
+          <label htmlFor="task-sort" className="text-xs opacity-70">Sort</label>
+          <select id="task-sort"
             value={sortType}
             onChange={(e) => onSort(e.target.value)}
             className={`px-3 py-2 rounded-lg shadow-sm border 
@@ -132,8 +137,8 @@ export default function Navbar({
   `}
           >
             <option value="">Default</option>
-            <option value="dateDesc">Newest</option>
-            <option value="dateAsc">Oldest</option>
+            <option value="dateDesc">Due date: earliest</option>
+            <option value="dateAsc">Due date: latest</option>
             <option value="priority">Priority</option>
           </select>
         </div>

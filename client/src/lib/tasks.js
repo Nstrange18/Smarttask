@@ -1,0 +1,72 @@
+const text = value => typeof value === "string" ? value : "";
+const priorities = { High: 3, Medium: 2, Low: 1 };
+
+export function filterTasks(tasks, searchTerm = "", filters = {}, sortType = "") {
+  const query = text(searchTerm).trim().toLowerCase();
+  const due = task => {
+    if (!task.dueDate) return null;
+    const time = Date.parse(task.dueDate);
+    return Number.isFinite(time) ? time : null;
+  };
+  return tasks.filter(task => {
+    const matches = !query || text(task.title).toLowerCase().includes(query)
+      || text(task.description).toLowerCase().includes(query);
+    return matches && (!filters.status || filters.status === task.status)
+      && (!filters.priority || filters.priority === task.priority);
+  }).sort((a, b) => {
+    if (sortType === "priority") return (priorities[b.priority] || 0) - (priorities[a.priority] || 0);
+    if (sortType === "dateAsc" || sortType === "dateDesc") {
+      const x = due(a), y = due(b);
+      if (x === null) return y === null ? 0 : 1;
+      if (y === null) return -1;
+      return sortType === "dateAsc" ? x - y : y - x;
+    }
+    return 0;
+  });
+}
+
+// Match literal user input, not an executable regular expression.
+export function highlightParts(value, query) {
+  const source = text(value);
+  const term = text(query).trim();
+  if (!term) return [{ text: source, match: false }];
+  const escaped = term.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const pieces = source.split(new RegExp("(" + escaped + ")", "gi"));
+  return pieces.map((part, index) => ({ text: part, match: index % 2 === 1 }));
+}
+
+export function initialTaskForm(task) {
+  return {
+    title: text(task?.title),
+    description: text(task?.description),
+    dueDate: text(task?.dueDate).slice(0, 10),
+    status: task?.status === "Completed" ? "Completed" : "Pending",
+    priority: Object.hasOwn(priorities, task?.priority) ? task.priority : "Medium",
+  };
+}
+
+export function taskPayload(form) {
+  const payload = initialTaskForm(form);
+  payload.title = payload.title.trim();
+  if (!payload.title) throw new Error("Enter a task title.");
+  return payload;
+}
+
+export function upsertTask(tasks, task) {
+  if (!task || typeof task._id !== "string" || !task._id) throw new Error("The server returned an invalid task.");
+  const exists = tasks.some(item => item._id === task._id);
+  return exists ? tasks.map(item => item._id === task._id ? task : item) : [task, ...tasks];
+}
+
+export function taskError(error, fallback) {
+  const message = error?.response?.data?.error || error?.response?.data?.message;
+  return typeof message === "string" && message.trim() ? message : fallback;
+}
+
+export function displayDueDate(value) {
+  if (!value) return "No date";
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? "No date" : date.toLocaleDateString(undefined, {
+    year: "numeric", month: "short", day: "numeric", timeZone: "UTC",
+  });
+}
