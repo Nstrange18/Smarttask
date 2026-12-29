@@ -49,7 +49,7 @@ async function setup(page, { failFirstLoad = false } = {}) {
 
 test("search and filters tolerate literal punctuation and missing data", async ({ page }) => {
   await setup(page);
-  await page.goto("/");
+  await page.goto("/dashboard");
   await expect(page.getByRole("heading", { name: "Plan [work]" })).toBeVisible();
   await page.getByRole("textbox", { name: "Search tasks" }).fill("[");
   await expect(page.getByRole("heading", { name: "Plan [work]" })).toBeVisible();
@@ -61,7 +61,7 @@ test("search and filters tolerate literal punctuation and missing data", async (
 
 test("loading failure is recoverable", async ({ page }) => {
   const api = await setup(page, { failFirstLoad: true });
-  await page.goto("/");
+  await page.goto("/dashboard");
   await expect(page.getByText("Load failed", { exact: true })).toBeVisible();
   api.failLoad(false);
   await page.getByRole("button", { name: "Retry" }).click();
@@ -70,7 +70,7 @@ test("loading failure is recoverable", async ({ page }) => {
 
 test("creation and editing preserve drafts after failure and display confirmed notifications", async ({ page }) => {
   const api = await setup(page);
-  await page.goto("/");
+  await page.goto("/dashboard");
   await page.getByRole("button", { name: "Create task" }).click();
   const dialog = page.getByRole("dialog");
   await expect(dialog).toBeVisible();
@@ -92,7 +92,7 @@ test("creation and editing preserve drafts after failure and display confirmed n
 
 test("completion waits for persistence and deletion requires explicit confirmation", async ({ page }) => {
   const api = await setup(page);
-  await page.goto("/");
+  await page.goto("/dashboard");
   const card = page.locator("article").filter({ has: page.getByRole("heading", { name: "Plan [work]" }) });
   api.failMutation(true);
   await card.getByRole("button", { name: "Mark Complete" }).click();
@@ -128,7 +128,7 @@ test("theme persists and the interface fits a 375px viewport", async ({ page }) 
   await expect(toggle).toHaveAttribute("aria-checked", "true");
   await expect(page.locator("html")).toHaveClass(/dark/);
   expect(await page.evaluate(() => localStorage.getItem("theme"))).toBe("dark");
-  await page.goto("/");
+  await page.goto("/dashboard");
   await expect(page.getByRole("heading", { name: "Plan [work]" })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
 });
@@ -230,4 +230,53 @@ test("account deletion remains guarded and clears the session after success", as
   await expect(page.getByText("Account deleted.", { exact: true })).toBeVisible();
   expect(calls).toBe(1);
   expect(await page.evaluate(() => localStorage.getItem("token"))).toBeNull();
+});
+
+test("public landing is accessible without a session and routes to signup", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.getByRole("heading", { name: "Make room for what matters." })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Clarity from start to finish." })).toBeVisible();
+  await page.getByRole("link", { name: "Get started" }).first().click();
+  await expect(page).toHaveURL(/\/signup$/);
+  await expect(page.getByRole("heading", { name: /Create Account/ })).toBeVisible();
+});
+
+test("workspace dashboard derives real progress from loaded tasks and supports reopening", async ({ page }) => {
+  await setup(page);
+  await page.goto("/dashboard");
+  const progress = page.getByRole("progressbar", { name: "Overall completion" });
+  await expect(progress).toHaveAttribute("aria-valuenow", "0");
+  const task = page.locator("article").filter({ has: page.getByRole("heading", { name: "Plan [work]" }) });
+  await task.getByRole("button", { name: "Mark Complete" }).click();
+  await expect(progress).toHaveAttribute("aria-valuenow", "50");
+  await task.getByRole("button", { name: "Reopen task" }).click();
+  await expect(progress).toHaveAttribute("aria-valuenow", "0");
+});
+
+test("mobile drawer navigation and desktop collapse work without overflow", async ({ page }) => {
+  await setup(page);
+  await page.setViewportSize({ width: 320, height: 800 });
+  await page.goto("/dashboard");
+  await expect(page.getByRole("heading", { name: "Plan [work]" })).toBeVisible();
+  await page.getByRole("button", { name: "Open menu" }).click();
+  const menu = page.getByRole("dialog", { name: "Workspace menu" });
+  await expect(menu).toBeVisible();
+  await menu.getByRole("link", { name: "My tasks" }).click();
+  await expect(page).toHaveURL(/\/dashboard\/tasks$/);
+  await expect(menu).not.toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+  await page.setViewportSize({ width: 1280, height: 850 });
+  await page.getByRole("button", { name: "Collapse sidebar" }).click();
+  await expect(page.getByRole("button", { name: "Expand sidebar" })).toBeVisible();
+  await page.getByRole("link", { name: "Overview" }).click();
+  await expect(page).toHaveURL(/\/dashboard$/);
+});
+
+test("landing is responsive at 320px and dashboard rejects unauthenticated access", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 800 });
+  await page.goto("/");
+  await expect(page.getByRole("heading", { name: "Make room for what matters." })).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+  await page.goto("/dashboard");
+  await expect(page).toHaveURL(/\/login$/);
 });

@@ -1,3 +1,5 @@
+import { LuUserPlus } from "react-icons/lu";
+import Brand from "../components/ui/brand.jsx";
 import { Link, useNavigate } from "react-router-dom";
 import api from "../api/axios";
 import { toast } from "sonner";
@@ -34,7 +36,7 @@ export default function Signup({ setUser }) {
       localStorage.setItem("user", JSON.stringify(res.data.user));
       localStorage.setItem("token", res.data.token);
       setUser(res.data.user);
-      navigate("/", { replace: true });
+      navigate("/dashboard", { replace: true });
       toast.success("Account created!");
     } catch (err) {
       toast.error("Signup failed", { description: err.response?.data?.message || "Please try again." });
@@ -55,17 +57,14 @@ export default function Signup({ setUser }) {
               : "bg-white/90 border-[#e1e2f1]"
           }`}
       >
-        <img
-          src="/smarttask-logo.png"
-          alt="SmartTask"
-          className="mx-auto mb-6 w-44"
-        />
+        <div className="flex justify-center mb-6"><Brand /></div>
+        <div className="mx-auto mb-3 flex h-11 w-11 items-center justify-center rounded-xl bg-brand/15 text-brand-dark"><LuUserPlus size={22} aria-hidden="true" /></div>
 
         <h2
           className={`text-2xl font-semibold mb-2
             ${isDark ? "text-[#b8b9ff]" : "text-[#6668a3]"}`}
         >
-          Create Account ✨
+          Create Account
         </h2>
 
         <p

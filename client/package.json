@@ -9,9 +9,12 @@
     "lint": "eslint .",
     "preview": "vite preview",
     "test": "node --test tests/tasks.test.js",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "dev:demo": "vite --mode demo --host 127.0.0.1 --port 5174 --strictPort",
+    "test:demo": "playwright test --config playwright.demo.config.js"
   },
   "dependencies": {
+    "@fontsource-variable/manrope": "^6.0.0",
     "@hookform/resolvers": "^5.2.2",
     "@iconify/react": "^6.0.2",
     "@radix-ui/react-alert-dialog": "^1.2.8",

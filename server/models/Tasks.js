@@ -8,7 +8,7 @@ const taskSchema = new mongoose.Schema(
     dueDate: { type: Date },
     status: { type: String, default: "Pending" },
 
-    // ⭐ FIX — Add this field
+    // Owner of this task.
     user: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "User",

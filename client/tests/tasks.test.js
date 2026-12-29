@@ -44,3 +44,15 @@ test("error messages and date presentation are safe for absent data", () => {
   assert.equal(displayDueDate(null), "No date");
   assert.equal(displayDueDate("invalid"), "No date");
 });
+
+test("overview statistics use real tasks and pending-only date counts", async () => {
+  const { taskStats } = await import("../src/lib/tasks.js");
+  const rows = [
+    { status: "Pending", dueDate: "2026-12-29" },
+    { status: "Pending", dueDate: "2026-12-28" },
+    { status: "Completed", dueDate: "2026-12-29" },
+    { status: "Pending", dueDate: null },
+  ];
+  assert.deepEqual(taskStats(rows, new Date(2026, 11, 29)), { total: 4, completed: 1, pending: 3, dueToday: 1, overdue: 1, percent: 25 });
+  assert.equal(taskStats([]).percent, 0);
+});

@@ -70,3 +70,14 @@ export function displayDueDate(value) {
     year: "numeric", month: "short", day: "numeric", timeZone: "UTC",
   });
 }
+
+export function taskStats(tasks, now = new Date()) {
+  const total = tasks.length;
+  const completed = tasks.filter(task => task.status === "Completed").length;
+  const pending = total - completed;
+  const dateKey = [now.getFullYear(), String(now.getMonth() + 1).padStart(2, "0"), String(now.getDate()).padStart(2, "0")].join("-");
+  const active = tasks.filter(task => task.status !== "Completed" && typeof task.dueDate === "string" && /^\d{4}-\d{2}-\d{2}/.test(task.dueDate));
+  const dueToday = active.filter(task => task.dueDate.slice(0, 10) === dateKey).length;
+  const overdue = active.filter(task => task.dueDate.slice(0, 10) < dateKey).length;
+  return { total, completed, pending, dueToday, overdue, percent: total ? Math.round(completed / total * 100) : 0 };
+}

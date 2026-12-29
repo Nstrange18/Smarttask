@@ -11,7 +11,7 @@ SmartTask is a full-stack task management application built by Allen Nwuba to he
 - Create, list, update and delete tasks through an authenticated API.
 - Organize day-to-day work through a focused dashboard.
 
-## Screenshots
+## Screenshots (original release)
 
 <img width="1366" height="768" alt="SmartTask application screenshot 1" src="https://github.com/user-attachments/assets/0cde4394-15df-451e-a653-470ff8903de2" />
 
@@ -25,7 +25,7 @@ SmartTask is a full-stack task management application built by Allen Nwuba to he
 
 | Layer | Tools |
 | --- | --- |
-| Frontend | React 19, Vite, Tailwind CSS, React Router |
+| Frontend | React 19, Vite, Tailwind CSS, React Router, Motion, Sonner, Radix UI |
 | Forms and requests | React Hook Form, Zod, Axios |
 | Backend | Node.js, Express 5 |
 | Data and authentication | MongoDB, Mongoose, JWT, bcrypt |
@@ -40,7 +40,23 @@ flowchart LR
 
 ## Run locally
 
-Use a Node.js version compatible with Vite 7 (Node 22.12+ within the 22.x line is a suitable choice) and an isolated MongoDB database.
+Use a Node.js version compatible with Vite 7 (Node 22.12+ within the 22.x line is a suitable choice).
+
+### Fast UI preview (no server, database, account or API keys)
+
+From this branch’s repository root:
+
+```sh
+cd client
+npm ci
+npm run dev:demo
+```
+
+Open http://127.0.0.1:5174/ and choose **Open local demo**. Sample tasks are held in memory and reset on reload. This mode is restricted to Vite development and does not contact the API. If port 5174 is already in use, stop that process first.
+
+### Full-stack development
+
+Use an isolated development MongoDB database.
 
 ```sh
 git clone https://github.com/Nstrange18/Smarttask.git
@@ -52,7 +68,7 @@ Install and run the backend from the repository root:
 ```sh
 cd server
 npm ci
-node index.js
+npm run dev
 ```
 
 Create a local `server/.env` before starting the server, with `MONGO_URI` and a strong development-only `JWT_SECRET`. Configure `CLOUDINARY_URL` for an authorized development Cloudinary environment: the current backend initializes this integration during startup, so the variable must be present before launching the API. The API defaults to port 5000. Never commit credentials or use production data for local testing.
@@ -65,7 +81,7 @@ npm ci
 npm run dev
 ```
 
-The server permits the local frontend origin `http://localhost:5173`. Inspect the client's API configuration when connecting to a local backend; ensure requests target the intended development API rather than a deployed instance.
+Create `client/.env.local` before starting Vite with `VITE_API_URL=http://localhost:5000/api` to ensure requests use the development API. The server permits local frontend origins on ports 5173 and 5174 (localhost and 127.0.0.1). The public landing page is at `/`; authenticated workspace routes start at `/dashboard`. Always open the local URL printed by Vite.
 
 ## Repository structure
 
@@ -87,6 +103,7 @@ npm test
 npm run build
 npx playwright install chromium
 npm run test:e2e
+npm run test:demo
 
 # From server/
 npm ci

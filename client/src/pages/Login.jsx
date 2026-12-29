@@ -1,3 +1,5 @@
+import { LuLogIn } from "react-icons/lu";
+import Brand from "../components/ui/brand.jsx";
 import { Link, useNavigate } from "react-router-dom";
 import api from "../api/axios";
 import { toast } from "sonner";
@@ -32,7 +34,7 @@ export default function Login({ setUser }) {
       localStorage.setItem("user", JSON.stringify(res.data.user));
       localStorage.setItem("token", res.data.token);
       setUser(res.data.user);
-      navigate("/", { replace: true });
+      navigate("/dashboard", { replace: true });
       toast.success("Welcome back!");
     } catch (err) {
       toast.error("Login failed", { description: err.response?.data?.message || "Please try again." });
@@ -54,18 +56,15 @@ export default function Login({ setUser }) {
           }`}
       >
         {/* Logo */}
-        <img
-          src="/smarttask-logo.png"
-          alt="SmartTask"
-          className="mx-auto mb-6 w-44"
-        />
+        <div className="flex justify-center mb-6"><Brand /></div>
+        <div className="mx-auto mb-3 flex h-11 w-11 items-center justify-center rounded-xl bg-brand/15 text-brand-dark"><LuLogIn size={22} aria-hidden="true" /></div>
 
         {/* Title */}
         <h2
           className={`text-2xl font-semibold mb-2
             ${isDark ? "text-[#b8b9ff]" : "text-[#6668a3]"}`}
         >
-          Welcome Back 👋
+          Welcome Back
         </h2>
 
         <p

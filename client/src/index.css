@@ -29,11 +29,11 @@
   --spacing-card: 1.5rem;
   --spacing-btn: .75rem;
 
-  --font-display: "Inter", sans-serif;
+  --font-display: "Manrope Variable", Inter, system-ui, sans-serif;
 }
 
 /* -------------------------------------------------- */
-/*               ✨ Custom Utilities                  */
+/*               Custom Utilities                  */
 /* -------------------------------------------------- */
 @utility btn {
   @apply px-btn py-btn rounded-btn font-semibold transition active:scale-95;
@@ -48,7 +48,7 @@
 }
 
 /* -------------------------------------------------- */
-/*               ✨ Custom Components                 */
+/*               Custom Components                 */
 /* -------------------------------------------------- */
 @layer components {
   .card {

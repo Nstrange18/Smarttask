@@ -1,6 +1,7 @@
-import Navbar from "../component/Navbar.jsx";
+import { createElement } from "react";
 import { useState, useEffect, useRef } from "react";
-import { FiEdit, FiTrash2, FiPlus, FiCheck } from "react-icons/fi";
+import { Link, useNavigate } from "react-router-dom";
+import { FiEdit2, FiTrash2, FiPlus, FiCheck, FiCheckCircle, FiClock, FiCalendar, FiLayers, FiSearch, FiFilter, FiArrowRight, FiInbox, FiAlertCircle, FiTrendingUp } from "react-icons/fi";
 import TaskForm from "./TaskForm.jsx";
 import api from "../api/axios.js";
 import { toast } from "sonner";
@@ -8,10 +9,42 @@ import { AnimatePresence, motion as Motion, useReducedMotion } from "motion/reac
 import Button from "../components/ui/button.jsx";
 import ConfirmDialog from "../components/ui/alert-dialog.jsx";
 import { cardVariants, motionSettings } from "../lib/motion.js";
-import useTheme from "../hooks/useTheme.js";
-import { displayDueDate, filterTasks, highlightParts, taskError, upsertTask } from "../lib/tasks.js";
+import { displayDueDate, filterTasks, highlightParts, taskError, upsertTask, taskStats } from "../lib/tasks.js";
 
-const TaskList = ({ initialCreateOpen = false }) => {
+function Overview({ tasks, loading, loadError }) {
+  const stats = taskStats(tasks);
+  const reduced = useReducedMotion();
+  const ready = !loading && !loadError;
+  const cards = [
+    { label: "Total tasks", value: stats.total, hint: "All your tasks", icon: FiLayers, color: "violet" },
+    { label: "Completed", value: stats.completed, hint: "Checked off", icon: FiCheckCircle, color: "green" },
+    { label: "Pending", value: stats.pending, hint: "Still to do", icon: FiClock, color: "blue" },
+    { label: "Due today", value: stats.dueToday, hint: ready && stats.overdue ? `${stats.overdue} overdue` : "Pending tasks due today", icon: FiCalendar, color: "amber" },
+  ];
+  return (
+    <>
+      <section className="st-stat-grid" aria-label="Task overview">
+        {cards.map(({ label, value, hint, icon: Icon, color }, index) => (
+          <Motion.div className="st-stat-card" key={label}
+            initial={reduced ? false : { opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: .25, delay: Math.min(index * .045, .12) }}>
+            <div className="st-stat-top"><span>{label}</span><span className={`st-stat-icon st-tone-${color}`}>{createElement(Icon, { size: 19, "aria-hidden": true })}</span></div>
+            <AnimatePresence mode="popLayout" initial={false}>
+              <Motion.strong key={ready ? value : "loading"} initial={reduced ? false : { opacity: 0, y: 5 }} animate={{ opacity: 1, y: 0 }} exit={reduced ? undefined : { opacity: 0, y: -5 }} transition={{ duration: .18 }}>{ready ? value : "—"}</Motion.strong>
+            </AnimatePresence>
+            <small>{hint}</small>
+          </Motion.div>
+        ))}
+      </section>
+      <section className="st-progress-panel" aria-label="Task completion">
+        <div className="st-progress-info"><span className="st-progress-icon"><FiTrendingUp size={23} /></span><div><h2>Keep your momentum.</h2><p>{ready ? (stats.total ? `${stats.completed} of ${stats.total} tasks completed` : "Complete your first task to start tracking progress.") : "Your progress will appear here."}</p></div></div>
+        <div className="st-progress-meter"><div className="st-progress-caption"><span>Overall completion</span><strong>{ready ? `${stats.percent}%` : "—"}</strong></div><div className="st-progress-track" role="progressbar" aria-label="Overall completion" aria-valuemin={0} aria-valuemax={100} aria-valuenow={ready ? stats.percent : undefined}><Motion.div initial={false} animate={{ width: `${ready ? stats.percent : 0}%` }} transition={reduced ? { duration: 0 } : motionSettings.spring} /></div></div>
+      </section>
+    </>
+  );
+}
+
+export default function TaskList({ initialCreateOpen = false, user, view = "overview" }) {
   const [tasks, setTasks] = useState([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
@@ -25,9 +58,7 @@ const TaskList = ({ initialCreateOpen = false }) => {
   const [sortType, setSortType] = useState("");
   const [busyTask, setBusyTask] = useState(null);
   const actionLock = useRef(false);
-
-  const { theme } = useTheme();
-  const isDark = theme === "dark";
+  const navigate = useNavigate();
 
   useEffect(() => {
     const controller = new AbortController();
@@ -39,18 +70,29 @@ const TaskList = ({ initialCreateOpen = false }) => {
       setTasks(data);
     }).catch(error => {
       if (!controller.signal.aborted) setLoadError(taskError(error, "Unable to load tasks. Please try again."));
-    }).finally(() => {
-      if (!controller.signal.aborted) setLoading(false);
-    });
+    }).finally(() => { if (!controller.signal.aborted) setLoading(false); });
     return () => controller.abort();
   }, [retry]);
 
   const processedTasks = filterTasks(tasks, searchTerm, filters, sortType);
   const handleFilter = (type, value) => setFilters(prev => ({ ...prev, [type]: value }));
   const highlightText = value => highlightParts(value, searchTerm).map((part, i) => (
-    part.match ? <mark key={i} className="bg-[#cfd2ff]/40 text-[#6b6fff] font-semibold rounded">{part.text}</mark> : part.text
+    part.match ? <mark key={i} className="st-highlight">{part.text}</mark> : part.text
   ));
+  const firstName = (user?.name || "there").trim().split(/\s+/)[0];
+  const time = new Date();
+  const greeting = time.getHours() < 12 ? "Good morning" : time.getHours() < 18 ? "Good afternoon" : "Good evening";
+  const overview = view === "overview";
 
+  function closeForm() {
+    setIsModalOpen(false);
+    if (initialCreateOpen) navigate("/dashboard/tasks", { replace: true });
+  }
+  function handleCreate() {
+    if (actionLock.current) return;
+    setEditingTask(null);
+    setIsModalOpen(true);
+  }
   async function handleDelete(id) {
     if (actionLock.current) return;
     actionLock.current = true;
@@ -61,12 +103,8 @@ const TaskList = ({ initialCreateOpen = false }) => {
       toast.success("Task deleted.");
     } catch (error) {
       throw new Error(taskError(error, "Unable to delete task. Please try again."));
-    } finally {
-      actionLock.current = false;
-      setBusyTask(null);
-    }
+    } finally { actionLock.current = false; setBusyTask(null); }
   }
-
   async function handleComplete(id, status) {
     if (actionLock.current) return;
     actionLock.current = true;
@@ -75,202 +113,77 @@ const TaskList = ({ initialCreateOpen = false }) => {
       const { data } = await api.put(`/tasks/${id}`, { status });
       if (!data || data._id !== id) throw new Error("Invalid task response");
       setTasks(prev => upsertTask(prev, data));
-      toast.success("Task completed", { description: "Great work! Keep it going." });
+      if (status === "Completed") toast.success("Task completed", { description: "Great work! Keep it going." });
+      else toast.success("Task reopened.");
     } catch (error) {
       toast.error(taskError(error, "Unable to update task. Please try again."));
-    } finally {
-      actionLock.current = false;
-      setBusyTask(null);
-    }
+    } finally { actionLock.current = false; setBusyTask(null); }
   }
-
   function handleEdit(task) {
     if (actionLock.current) return;
     setEditingTask(task);
     setIsModalOpen(true);
   }
-
   function handleSaved(task) {
     setTasks(prev => upsertTask(prev, task));
     toast.success(editingTask ? "Task updated." : "Task created.");
-    setIsModalOpen(false);
+    closeForm();
   }
 
   return (
-    <div>
-      {/* MAIN WRAPPER */}
-      <div
-        className={`w-full min-h-screen flex flex-col items-center pb-10 transition-colors duration-300 
-        ${
-          isDark
-            ? "bg-[#0d0f18]" // soft charcoal blue
-            : "bg-[#f1f1f7]"
-        }`}
-      >
-        {/* CARD WRAPPER */}
-        <div
-          className={`max-w-5xl w-[90%] rounded-xl shadow-md mt-4 pb-12 
-          ${isDark ? "bg-[#141726]" : "bg-white"}`}
-        >
-          <Navbar
-            onSearch={setSearchTerm}
-            searchTerm={searchTerm}
-            onFilter={handleFilter}
-            onSort={setSortType}
-            filters={filters}
-            sortType={sortType}
-          />
-
-          {/* Loading, failure and empty are deliberately distinct. */}
-          {loading ? (
-            <p role="status" className="py-8 text-center">Loading tasks…</p>
-          ) : loadError ? (
-            <div className="py-8 text-center" role="alert">
-              <p>{loadError}</p>
-              <Button variant="primary" className="mt-3" onClick={() => setRetry(n => n + 1)}>Retry</Button>
-            </div>
-          ) : (
-            <>
-            <AnimatePresence initial={false}>
-            {processedTasks.map((task) => (
-              <Motion.article
-                layout={!reduced}
-                variants={cardVariants}
-                initial={reduced ? false : "initial"}
-                animate="animate"
-                exit={reduced ? undefined : "exit"}
-                transition={motionSettings.spring}
-                key={task._id}
-                className={`st-task-card ${task.status === "Completed" ? "st-task-complete" : ""} rounded-xl w-[90%] mx-auto p-5 mt-5 border
-                ${
-                  isDark
-                    ? "bg-[#1b1e2d] border-[#2c3150]"
-                    : "bg-white border-[#e2e4ff]"
-                }`}
-              >
-                <div className="flex justify-between items-start">
-                  <div className="flex flex-col gap-1 min-w-0">
-                    <h3
-                      className={`text-[1.25rem] font-semibold break-words ${
-                        isDark ? "text-[#b8b9ff]" : "text-accent"
-                      }`}
-                    >
-                      {highlightText(task.title)}
-                    </h3>
-
-                    <p
-                      className={`italic break-all text-[0.95rem] ${
-                        isDark ? "text-gray-300" : "text-gray-700"
-                      }`}
-                    >
-                      {highlightText(task.description)}
-                    </p>
-
-                    {/* META */}
-                    <div className="text-sm mt-2 space-y-1">
-                      <p className={isDark ? "text-gray-400" : "text-gray-500"}>
-                        <span className="font-medium text-[#6668a3]">Due:</span>{" "}
-                        {displayDueDate(task.dueDate)}
-                      </p>
-
-                      <p
-                        className={
-                          task.status === "Completed"
-                            ? "text-green-400 font-medium"
-                            : isDark
-                            ? "text-[#9fa1ff]"
-                            : "text-[#6668a3]"
-                        }
-                      >
-                        <span className="inline-flex items-center gap-1">
-                          {task.status === "Completed" && <Motion.span initial={reduced ? false : { scale: 0.65, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={motionSettings.spring}><FiCheck aria-hidden="true" /></Motion.span>}
-                          Status: {task.status}
-                        </span>
-                      </p>
-
-                      <p
-                        className={`font-medium ${
-                          task.priority === "High"
-                            ? "text-red-500"
-                            : task.priority === "Medium"
-                            ? "text-yellow-500"
-                            : "text-green-500"
-                        }`}
-                      >
-                        Priority: {task.priority}
-                      </p>
-                    </div>
-
-                    {task.status !== "Completed" && (
-                      <Button
-                        className={`mt-3 px-3 py-1 rounded-lg font-medium transition-all 
-                        ${
-                          isDark
-                            ? "bg-[#4f52d3]/30 text-[#878bff] hover:bg-[#5d60f0]/40"
-                            : "bg-brand/20 text-[#5e62ce] hover:bg-brand/40"
-                        }`}
-                        disabled={busyTask !== null}
-                        onClick={() => handleComplete(task._id, "Completed")}
-                      >
-                        {busyTask === task._id ? "Working…" : "Mark Complete"}
-                      </Button>
-                    )}
-                  </div>
-
-                  {/* ACTIONS */}
-                  <div className="flex flex-col gap-3 shrink-0">
-                    <Button aria-label={`Edit ${task.title}`} disabled={busyTask !== null} onClick={() => handleEdit(task)} className="p-2 text-blue-500 rounded hover:bg-blue-500/10  transition"><FiEdit aria-hidden="true" /></Button>
-                    <Button aria-label={`Delete ${task.title}`} disabled={busyTask !== null} onClick={() => setDeleteTask(task)} className="p-2 text-red-500 rounded hover:bg-red-500/10  transition"><FiTrash2 aria-hidden="true" /></Button>
-                  </div>
-                </div>
-              </Motion.article>
-            ))}
-            </AnimatePresence>
-            {processedTasks.length === 0 && (
-              <p className="pt-6 text-center st-muted font-medium">
-                {tasks.length ? "No tasks match your filters." : "No tasks yet. Create your first task."}
-              </p>
-            )}
-            </>
-          )}
-
-          {/* ADD BUTTON */}
-          <Button
-            variant="primary"
-            className="fixed bottom-8 right-5 sm:right-10 p-4 !rounded-full shadow-lg"
-            type="button"
-            aria-label="Create task"
-            disabled={loading || Boolean(loadError) || busyTask !== null}
-            onClick={() => {
-              setEditingTask(null);
-              setIsModalOpen(true);
-            }}
-          >
-            <FiPlus size={24} />
-          </Button>
-        </div>
-
-        <ConfirmDialog
-          open={Boolean(deleteTask)}
-          onOpenChange={open => { if (!open) setDeleteTask(null); }}
-          title="Delete task?"
-          description={deleteTask ? `“${deleteTask.title}” will be permanently deleted. This cannot be undone.` : ""}
-          confirmLabel="Delete task"
-          onConfirm={() => handleDelete(deleteTask._id)}
-        />
-
-        {/* MODAL */}
-        {isModalOpen && !loading && !loadError && (
-          <TaskForm
-            key={editingTask?._id || "new"}
-            onClose={() => setIsModalOpen(false)}
-            onSaved={handleSaved}
-            editingTask={editingTask}
-          />
-        )}
+    <div className="st-dashboard">
+      <div className="st-dashboard-heading">
+        <div><p className="st-dashboard-date"><FiCalendar size={15} /> {time.toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" })}</p>
+          <h1>{overview ? `${greeting}, ${firstName}.` : "My tasks"}</h1>
+          <p className="st-muted">{overview ? "Here’s what’s on your plate. Let’s make today productive." : "Organize, filter and manage everything on your list."}</p></div>
+        <Button variant="primary" aria-label="Create task" disabled={loading || Boolean(loadError) || busyTask !== null} onClick={handleCreate} className="st-create-button"><FiPlus size={20} /> New task</Button>
       </div>
+      {overview && <Overview tasks={tasks} loading={loading} loadError={loadError} />}
+      <section className="st-task-panel" aria-label="Task list">
+        <header className="st-task-panel-header"><div><h2>{overview ? "Your tasks" : "All tasks"} <span className="st-count">{loading || loadError ? "—" : processedTasks.length}</span></h2><p className="st-muted">Stay on top of what needs to be done.</p></div>{overview && <Link className="st-text-link" to="/dashboard/tasks">View all <FiArrowRight size={15} /></Link>}</header>
+        <div className="st-task-toolbar">
+          <label className="st-search"><FiSearch size={19} aria-hidden="true" /><input placeholder="Search tasks…" aria-label="Search tasks" value={searchTerm} onChange={event => setSearchTerm(event.target.value)} /></label>
+          <div className="st-filters">
+            <label className="st-filter"><span>Status</span><select aria-label="Status" value={filters.status} onChange={event => handleFilter("status", event.target.value)}><option value="">All statuses</option><option value="Pending">Pending</option><option value="Completed">Completed</option></select></label>
+            <label className="st-filter"><span>Priority</span><select aria-label="Priority" value={filters.priority} onChange={event => handleFilter("priority", event.target.value)}><option value="">All priorities</option><option>High</option><option>Medium</option><option>Low</option></select></label>
+            <label className="st-filter"><span>Sort</span><select aria-label="Sort" value={sortType} onChange={event => setSortType(event.target.value)}><option value="">Default</option><option value="dateAsc">Earliest due</option><option value="dateDesc">Latest due</option><option value="priority">Priority</option></select></label>
+          </div>
+        </div>
+        {loading ? <div className="st-task-loading" role="status"><span className="st-sr-only">Loading tasks…</span>{[0, 1, 2].map(n => <div key={n} className="st-skeleton-row"><i /><div><b /><b /></div><b /></div>)}</div> :
+          loadError ? <div className="st-empty" role="alert"><FiAlertCircle size={35} /><h3>Couldn’t load tasks</h3><p>{loadError}</p><Button variant="primary" onClick={() => setRetry(n => n + 1)}>Retry</Button></div> :
+          <>
+            <div className="st-task-list">
+              <AnimatePresence initial={false}>
+                {processedTasks.map(task => {
+                  const complete = task.status === "Completed";
+                  const busy = busyTask === task._id;
+                  const priority = ["Low", "Medium", "High"].includes(task.priority) ? task.priority : "Medium";
+                  return (
+                    <Motion.article key={task._id} layout={!reduced} variants={cardVariants}
+                      initial={reduced ? false : "initial"} animate="animate" exit={reduced ? undefined : "exit"}
+                      transition={motionSettings.spring} className={`st-task-row ${complete ? "is-completed" : ""}`}>
+                      <Button aria-label={complete ? "Reopen task" : "Mark Complete"} title={complete ? "Reopen task" : "Mark complete"}
+                        disabled={busyTask !== null} className={`st-check-button ${complete ? "is-checked" : ""}`} onClick={() => handleComplete(task._id, complete ? "Pending" : "Completed")}>
+                        {busy ? <span className="st-spinner" /> : complete ? <Motion.span initial={reduced ? false : { scale: .5 }} animate={{ scale: 1 }} transition={motionSettings.spring}><FiCheck size={19} strokeWidth={3} /></Motion.span> : <span className="st-check-hint"><FiCheck size={16} /></span>}
+                      </Button>
+                      <div className="st-task-title"><h3>{highlightText(task.title)}</h3>{task.description && <p>{highlightText(task.description)}</p>}</div>
+                      <div className="st-task-meta"><span className="st-task-date"><FiCalendar size={14} /> {displayDueDate(task.dueDate)}</span><span className={`st-priority st-priority-${priority.toLowerCase()}`}><span />{priority}</span><span className={`st-task-status ${complete ? "is-done" : ""}`}>Status: {task.status}</span></div>
+                      <div className="st-task-actions">
+                        <Button variant="ghost" className="st-icon-button" aria-label={`Edit ${task.title}`} title="Edit task" disabled={busyTask !== null} onClick={() => handleEdit(task)}><FiEdit2 size={16} aria-hidden="true" /></Button>
+                        <Button variant="ghost" className="st-icon-button st-danger-action" aria-label={`Delete ${task.title}`} title="Delete task" disabled={busyTask !== null} onClick={() => setDeleteTask(task)}><FiTrash2 size={16} aria-hidden="true" /></Button>
+                      </div>
+                    </Motion.article>
+                  );
+                })}
+              </AnimatePresence>
+            </div>
+            {processedTasks.length === 0 && <div className="st-empty"><span className="st-empty-icon">{tasks.length ? <FiFilter size={29} /> : <FiInbox size={29} />}</span><h3>{tasks.length ? "No matching tasks" : "Your workspace is ready"}</h3><p>{tasks.length ? "No tasks match your filters." : "No tasks yet. Create your first task."}</p>{tasks.length ? <Button variant="secondary" onClick={() => { setSearchTerm(""); setFilters({ status: "", priority: "" }); setSortType(""); }}>Clear filters</Button> : <Button variant="primary" onClick={handleCreate}><FiPlus /> Create your first task</Button>}</div>}
+          </>}
+      </section>
+      <ConfirmDialog open={Boolean(deleteTask)} onOpenChange={open => { if (!open) setDeleteTask(null); }}
+        title="Delete task?" description={deleteTask ? `“${deleteTask.title}” will be permanently deleted. This cannot be undone.` : ""}
+        confirmLabel="Delete task" onConfirm={() => handleDelete(deleteTask._id)} />
+      {isModalOpen && !loading && !loadError && <TaskForm key={editingTask?._id || "new"} onClose={closeForm} onSaved={handleSaved} editingTask={editingTask} />}
     </div>
   );
-};
-
-export default TaskList;
+}

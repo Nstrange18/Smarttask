@@ -11,7 +11,7 @@ const app = express();
 // Middleware
 app.use(
   cors({
-    origin: ["http://localhost:5173", "https://smarttask-nu.vercel.app"],
+    origin: ["http://localhost:5173", "http://localhost:5174", "http://127.0.0.1:5173", "http://127.0.0.1:5174", "https://smarttask-nu.vercel.app"],
     credentials: true,
   })
 );
@@ -28,9 +28,9 @@ mongoose
     useNewUrlParser: true,
     useUnifiedTopology: true,
   })
-  .then(() => console.log("✅ Connected to MongoDB"))
-  .catch((err) => console.error("❌ Connection failed:", err));
+  .then(() => console.log("[database] Connected to MongoDB"))
+  .catch((err) => console.error("[database] Connection failed:", err));
 
 // Start Server
 const PORT = process.env.PORT || 5000;
-app.listen(PORT, () => console.log(`🚀 Server running on port ${PORT}`));
+app.listen(PORT, () => console.log(`[server] Running on port ${PORT}`));

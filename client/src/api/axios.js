@@ -1,7 +1,9 @@
 import axios from "axios";
+import { isLocalDemo, demoAdapter } from "../lib/demo.js";
 
 const api = axios.create({
-  baseURL: import.meta.env.VITE_API_URL || "http://localhost:5000/api",
+  baseURL: isLocalDemo ? "/api" : import.meta.env.VITE_API_URL || "http://localhost:5000/api",
+  ...(isLocalDemo ? { adapter: demoAdapter } : {}),
 });
 
 const publicAuth = url => url === "/auth/login" || url === "/auth/signup";
