@@ -1,5 +1,4 @@
-import { createElement } from "react";
-import { useState, useEffect, useRef } from "react";
+import { createElement, useState, useEffect, useRef } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { FiEdit2, FiTrash2, FiPlus, FiCheck, FiCheckCircle, FiClock, FiCalendar, FiLayers, FiSearch, FiFilter, FiArrowRight, FiInbox, FiAlertCircle, FiTrendingUp } from "react-icons/fi";
 import TaskForm from "./TaskForm.jsx";
@@ -9,10 +8,13 @@ import { AnimatePresence, motion as Motion, useReducedMotion } from "motion/reac
 import Button from "../components/ui/button.jsx";
 import ConfirmDialog from "../components/ui/alert-dialog.jsx";
 import { cardVariants, motionSettings } from "../lib/motion.js";
-import { displayDueDate, filterTasks, highlightParts, taskError, upsertTask, taskStats } from "../lib/tasks.js";
+import { deadlineGroup, displayDueDate, filterTasks, highlightParts, taskError, upsertTask, taskStats } from "../lib/tasks.js";
 
-function Overview({ tasks, loading, loadError }) {
-  const stats = taskStats(tasks);
+const deadlines = [["", "All dates"], ["overdue", "Overdue"], ["today", "Today"], ["upcoming", "Upcoming"], ["undated", "No date"]];
+const defaults = { status: "", priority: "", deadline: "" };
+
+function Overview({ tasks, loading, loadError, now }) {
+  const stats = taskStats(tasks, now);
   const reduced = useReducedMotion();
   const ready = !loading && !loadError;
   const cards = [
@@ -54,10 +56,36 @@ export default function TaskList({ initialCreateOpen = false, user, view = "over
   const [isModalOpen, setIsModalOpen] = useState(initialCreateOpen);
   const [editingTask, setEditingTask] = useState(null);
   const [searchTerm, setSearchTerm] = useState("");
-  const [filters, setFilters] = useState({ status: "", priority: "" });
+  const [filters, setFilters] = useState(defaults);
   const [sortType, setSortType] = useState("");
   const [busyTask, setBusyTask] = useState(null);
   const actionLock = useRef(false);
+  const undo = useRef(null);
+  const active = useRef(false);
+  const [celebration, setCelebration] = useState(null);
+  const [time, setTime] = useState(() => new Date());
+  useEffect(() => {
+    active.current = true;
+    const refresh = () => setTime(new Date());
+    const timer = setInterval(refresh, 30000);
+    window.addEventListener("focus", refresh);
+    return () => {
+      active.current = false;
+      clearInterval(timer);
+      window.removeEventListener("focus", refresh);
+      if (undo.current) toast.dismiss(undo.current);
+      undo.current = null;
+    };
+  }, []);
+  useEffect(() => {
+    if (!celebration) return;
+    const timer = setTimeout(() => setCelebration(null), 550);
+    return () => clearTimeout(timer);
+  }, [celebration]);
+  function clearUndo() {
+    if (undo.current) toast.dismiss(undo.current);
+    undo.current = null;
+  }
   const navigate = useNavigate();
 
   useEffect(() => {
@@ -74,15 +102,20 @@ export default function TaskList({ initialCreateOpen = false, user, view = "over
     return () => controller.abort();
   }, [retry]);
 
-  const processedTasks = filterTasks(tasks, searchTerm, filters, sortType);
+  const processedTasks = filterTasks(tasks, searchTerm, filters, sortType, time);
   const handleFilter = (type, value) => setFilters(prev => ({ ...prev, [type]: value }));
   const highlightText = value => highlightParts(value, searchTerm).map((part, i) => (
     part.match ? <mark key={i} className="st-highlight">{part.text}</mark> : part.text
   ));
   const firstName = (user?.name || "there").trim().split(/\s+/)[0];
-  const time = new Date();
+  function resetFilters() {
+    setSearchTerm("");
+    setFilters(defaults);
+    setSortType("");
+  }
   const greeting = time.getHours() < 12 ? "Good morning" : time.getHours() < 18 ? "Good afternoon" : "Good evening";
   const overview = view === "overview";
+  const hasFilters = Boolean(searchTerm || filters.status || filters.priority || filters.deadline || sortType);
 
   function closeForm() {
     setIsModalOpen(false);
@@ -90,11 +123,14 @@ export default function TaskList({ initialCreateOpen = false, user, view = "over
   }
   function handleCreate() {
     if (actionLock.current) return;
+    clearUndo();
     setEditingTask(null);
     setIsModalOpen(true);
   }
   async function handleDelete(id) {
     if (actionLock.current) return;
+    clearUndo();
+    setCelebration(null);
     actionLock.current = true;
     setBusyTask(id);
     try {
@@ -107,20 +143,33 @@ export default function TaskList({ initialCreateOpen = false, user, view = "over
   }
   async function handleComplete(id, status) {
     if (actionLock.current) return;
+    clearUndo();
+    setCelebration(null);
     actionLock.current = true;
     setBusyTask(id);
     try {
       const { data } = await api.put(`/tasks/${id}`, { status });
-      if (!data || data._id !== id) throw new Error("Invalid task response");
+      if (!active.current) return;
+      if (!data || data._id !== id || data.status !== status) throw new Error("Invalid task response");
       setTasks(prev => upsertTask(prev, data));
-      if (status === "Completed") toast.success("Task completed", { description: "Great work! Keep it going." });
-      else toast.success("Task reopened.");
+      if (status === "Completed") {
+        if (!reduced) setCelebration(id);
+        const notice = toast.success("Task completed", {
+          description: data.title,
+          duration: 6000,
+          action: { label: "Undo", onClick: () => {
+            if (undo.current === notice) handleComplete(id, "Pending");
+          } },
+        });
+        undo.current = notice;
+      } else toast.success("Task reopened.");
     } catch (error) {
       toast.error(taskError(error, "Unable to update task. Please try again."));
     } finally { actionLock.current = false; setBusyTask(null); }
   }
   function handleEdit(task) {
     if (actionLock.current) return;
+    clearUndo();
     setEditingTask(task);
     setIsModalOpen(true);
   }
@@ -138,13 +187,22 @@ export default function TaskList({ initialCreateOpen = false, user, view = "over
           <p className="st-muted">{overview ? "Here’s what’s on your plate. Let’s make today productive." : "Organize, filter and manage everything on your list."}</p></div>
         <Button variant="primary" aria-label="Create task" disabled={loading || Boolean(loadError) || busyTask !== null} onClick={handleCreate} className="st-create-button"><FiPlus size={20} /> New task</Button>
       </div>
-      {overview && <Overview tasks={tasks} loading={loading} loadError={loadError} />}
+      {overview && <Overview now={time} tasks={tasks} loading={loading} loadError={loadError} />}
       <section className="st-task-panel" aria-label="Task list">
-        <header className="st-task-panel-header"><div><h2>{overview ? "Your tasks" : "All tasks"} <span className="st-count">{loading || loadError ? "—" : processedTasks.length}</span></h2><p className="st-muted">Stay on top of what needs to be done.</p></div>{overview && <Link className="st-text-link" to="/dashboard/tasks">View all <FiArrowRight size={15} /></Link>}</header>
+        <header className="st-task-panel-header"><div><h2>{overview ? "Your tasks" : "All tasks"} <span className="st-count">{loading || loadError ? "—" : processedTasks.length}</span></h2><p className="st-muted">{filters.deadline ? "Showing open tasks only." : "Stay on top of what needs to be done."}</p></div>{hasFilters ? <Button className="st-text-link" onClick={resetFilters}>Reset</Button> : overview && <Link className="st-text-link" to="/dashboard/tasks">View all <FiArrowRight size={15} /></Link>}</header>
+        <div className="st-deadlines" role="group" aria-label="Filter by deadline">
+          {deadlines.map(([value, label]) => (
+            <Button key={value} aria-pressed={filters.deadline === value} onClick={() =>
+              setFilters(prev => ({ ...prev, deadline: value, status: value ? "" : prev.status }))}>
+              {filters.deadline === value && <Motion.span className="st-deadline-active" layoutId={reduced ? undefined : "deadline"} transition={motionSettings.spring} />}
+              <span>{label}</span>
+            </Button>
+          ))}
+        </div>
         <div className="st-task-toolbar">
           <label className="st-search"><FiSearch size={19} aria-hidden="true" /><input placeholder="Search tasks…" aria-label="Search tasks" value={searchTerm} onChange={event => setSearchTerm(event.target.value)} /></label>
           <div className="st-filters">
-            <label className="st-filter"><span>Status</span><select aria-label="Status" value={filters.status} onChange={event => handleFilter("status", event.target.value)}><option value="">All statuses</option><option value="Pending">Pending</option><option value="Completed">Completed</option></select></label>
+            <label className="st-filter"><span>Status</span><select aria-label="Status" value={filters.deadline ? "Pending" : filters.status} onChange={event => setFilters({ ...filters, status: event.target.value, deadline: "" })}><option value="">All statuses</option><option value="Pending">Pending</option><option value="Completed">Completed</option></select></label>
             <label className="st-filter"><span>Priority</span><select aria-label="Priority" value={filters.priority} onChange={event => handleFilter("priority", event.target.value)}><option value="">All priorities</option><option>High</option><option>Medium</option><option>Low</option></select></label>
             <label className="st-filter"><span>Sort</span><select aria-label="Sort" value={sortType} onChange={event => setSortType(event.target.value)}><option value="">Default</option><option value="dateAsc">Earliest due</option><option value="dateDesc">Latest due</option><option value="priority">Priority</option></select></label>
           </div>
@@ -156,6 +214,7 @@ export default function TaskList({ initialCreateOpen = false, user, view = "over
               <AnimatePresence initial={false}>
                 {processedTasks.map(task => {
                   const complete = task.status === "Completed";
+                  const group = deadlineGroup(task, time);
                   const busy = busyTask === task._id;
                   const priority = ["Low", "Medium", "High"].includes(task.priority) ? task.priority : "Medium";
                   return (
@@ -164,20 +223,22 @@ export default function TaskList({ initialCreateOpen = false, user, view = "over
                       transition={motionSettings.spring} className={`st-task-row ${complete ? "is-completed" : ""}`}>
                       <Button aria-label={complete ? "Reopen task" : "Mark Complete"} title={complete ? "Reopen task" : "Mark complete"}
                         disabled={busyTask !== null} className={`st-check-button ${complete ? "is-checked" : ""}`} onClick={() => handleComplete(task._id, complete ? "Pending" : "Completed")}>
+                        {complete && celebration === task._id && !reduced &&
+                          <span aria-hidden="true" className="st-celebrate" />}
                         {busy ? <span className="st-spinner" /> : complete ? <Motion.span initial={reduced ? false : { scale: .5 }} animate={{ scale: 1 }} transition={motionSettings.spring}><FiCheck size={19} strokeWidth={3} /></Motion.span> : <span className="st-check-hint"><FiCheck size={16} /></span>}
                       </Button>
                       <div className="st-task-title"><h3>{highlightText(task.title)}</h3>{task.description && <p>{highlightText(task.description)}</p>}</div>
-                      <div className="st-task-meta"><span className="st-task-date"><FiCalendar size={14} /> {displayDueDate(task.dueDate)}</span><span className={`st-priority st-priority-${priority.toLowerCase()}`}><span />{priority}</span><span className={`st-task-status ${complete ? "is-done" : ""}`}>Status: {task.status}</span></div>
+                      <div className="st-task-meta"><span className={`st-task-date st-date-${group}`}><FiCalendar size={14} /> {group === "today" ? "Due today" : displayDueDate(task.dueDate)}</span>{group === "overdue" && <strong className="st-late">Overdue</strong>}<span className={`st-priority st-priority-${priority.toLowerCase()}`}><span />{priority}</span><span className={`st-task-status ${complete ? "is-done" : ""}`}>Status: {task.status}</span></div>
                       <div className="st-task-actions">
                         <Button variant="ghost" className="st-icon-button" aria-label={`Edit ${task.title}`} title="Edit task" disabled={busyTask !== null} onClick={() => handleEdit(task)}><FiEdit2 size={16} aria-hidden="true" /></Button>
-                        <Button variant="ghost" className="st-icon-button st-danger-action" aria-label={`Delete ${task.title}`} title="Delete task" disabled={busyTask !== null} onClick={() => setDeleteTask(task)}><FiTrash2 size={16} aria-hidden="true" /></Button>
+                        <Button variant="ghost" className="st-icon-button st-danger-action" aria-label={`Delete ${task.title}`} title="Delete task" disabled={busyTask !== null} onClick={() => { clearUndo(); setDeleteTask(task); }}><FiTrash2 size={16} aria-hidden="true" /></Button>
                       </div>
                     </Motion.article>
                   );
                 })}
               </AnimatePresence>
             </div>
-            {processedTasks.length === 0 && <div className="st-empty"><span className="st-empty-icon">{tasks.length ? <FiFilter size={29} /> : <FiInbox size={29} />}</span><h3>{tasks.length ? "No matching tasks" : "Your workspace is ready"}</h3><p>{tasks.length ? "No tasks match your filters." : "No tasks yet. Create your first task."}</p>{tasks.length ? <Button variant="secondary" onClick={() => { setSearchTerm(""); setFilters({ status: "", priority: "" }); setSortType(""); }}>Clear filters</Button> : <Button variant="primary" onClick={handleCreate}><FiPlus /> Create your first task</Button>}</div>}
+            {processedTasks.length === 0 && <div className="st-empty"><span className="st-empty-icon">{tasks.length ? <FiFilter size={29} /> : <FiInbox size={29} />}</span><h3>{tasks.length ? "No matching tasks" : "Your workspace is ready"}</h3><p>{tasks.length ? "No tasks match your filters." : "No tasks yet. Create your first task."}</p>{tasks.length ? <Button variant="secondary" onClick={resetFilters}>Clear filters</Button> : <Button variant="primary" onClick={handleCreate}><FiPlus /> Create your first task</Button>}</div>}
           </>}
       </section>
       <ConfirmDialog open={Boolean(deleteTask)} onOpenChange={open => { if (!open) setDeleteTask(null); }}

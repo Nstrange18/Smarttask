@@ -56,3 +56,14 @@ test("overview statistics use real tasks and pending-only date counts", async ()
   assert.deepEqual(taskStats(rows, new Date(2026, 11, 29)), { total: 4, completed: 1, pending: 3, dueToday: 1, overdue: 1, percent: 25 });
   assert.equal(taskStats([]).percent, 0);
 });
+
+test("deadline groups use local calendar days and ignore completed work", () => {
+  const now = new Date(2026, 11, 30, 0, 15);
+  const rows = [...tasks, { _id: "d", dueDate: "2026-12-30T00:00:00.000Z", status: "Pending" },
+    { _id: "e", dueDate: "2027-01-01", status: "Pending" },
+    { _id: "f", dueDate: "2026-02-30", status: "Pending" }];
+  for (const [deadline, expected] of Object.entries({ overdue: ["b"], today: ["d"], upcoming: ["e"], undated: ["a", "f"] })) {
+    assert.deepEqual(filterTasks(rows, "", { deadline }, "", now).map(t => t._id), expected);
+  }
+  assert.deepEqual(filterTasks(rows, "review", { deadline: "overdue", priority: "Low" }, "", now), []);
+});

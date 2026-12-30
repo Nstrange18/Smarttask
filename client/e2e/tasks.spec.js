@@ -280,3 +280,38 @@ test("landing is responsive at 320px and dashboard rejects unauthenticated acces
   await page.goto("/dashboard");
   await expect(page).toHaveURL(/\/login$/);
 });
+
+test("deadline filters, completion and undo stay in sync at mobile width", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 740 });
+  await page.clock.setFixedTime(new Date(2027, 0, 2, 12));
+  const api = await setup(page);
+  await page.goto("/dashboard");
+  await page.getByRole("button", { name: "Overdue", exact: true }).click();
+  const row = page.getByRole("article").filter({ hasText: "Plan [work]" });
+  await expect(row).toBeVisible();
+  await expect(page.getByRole("article")).toHaveCount(1);
+  await row.getByRole("button", { name: "Mark Complete" }).click();
+  await expect(row).toHaveCount(0);
+  await page.getByRole("button", { name: "Undo", exact: true }).click();
+  await expect(row).toBeVisible();
+  await expect(row.getByText("Status: Pending")).toBeVisible();
+  expect(api.mutations()).toBe(2);
+  await page.getByRole("button", { name: "Reset", exact: true }).click();
+  await expect(page.getByRole("article")).toHaveCount(2);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+});
+
+test("completion feedback waits for success and honors reduced motion", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  const api = await setup(page);
+  await page.goto("/dashboard");
+  const toggle = page.getByRole("button", { name: "Mark Complete" }).first();
+  api.failMutation(true);
+  await toggle.click();
+  await expect(page.getByText("Save unavailable")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Undo" })).toHaveCount(0);
+  api.failMutation(false);
+  await toggle.click();
+  await expect(page.getByRole("button", { name: "Undo" })).toBeVisible();
+  await expect(page.locator(".st-celebrate")).toHaveCount(0);
+});

@@ -1,7 +1,16 @@
 const text = value => typeof value === "string" ? value : "";
 const priorities = { High: 3, Medium: 2, Low: 1 };
 
-export function filterTasks(tasks, searchTerm = "", filters = {}, sortType = "") {
+export function deadlineGroup(task, now = new Date()) {
+  if (task.status === "Completed") return "";
+  const date = text(task.dueDate).slice(0, 10);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !Number.isFinite(Date.parse(date))
+      || new Date(date).toISOString().slice(0, 10) !== date) return "undated";
+  const today = [now.getFullYear(), String(now.getMonth() + 1).padStart(2, "0"), String(now.getDate()).padStart(2, "0")].join("-");
+  return date < today ? "overdue" : date === today ? "today" : "upcoming";
+}
+
+export function filterTasks(tasks, searchTerm = "", filters = {}, sortType = "", now = new Date()) {
   const query = text(searchTerm).trim().toLowerCase();
   const due = task => {
     if (!task.dueDate) return null;
@@ -11,7 +20,8 @@ export function filterTasks(tasks, searchTerm = "", filters = {}, sortType = "")
   return tasks.filter(task => {
     const matches = !query || text(task.title).toLowerCase().includes(query)
       || text(task.description).toLowerCase().includes(query);
-    return matches && (!filters.status || filters.status === task.status)
+    return matches && (!filters.deadline || deadlineGroup(task, now) === filters.deadline)
+      && (!filters.status || filters.status === task.status)
       && (!filters.priority || filters.priority === task.priority);
   }).sort((a, b) => {
     if (sortType === "priority") return (priorities[b.priority] || 0) - (priorities[a.priority] || 0);
@@ -75,9 +85,8 @@ export function taskStats(tasks, now = new Date()) {
   const total = tasks.length;
   const completed = tasks.filter(task => task.status === "Completed").length;
   const pending = total - completed;
-  const dateKey = [now.getFullYear(), String(now.getMonth() + 1).padStart(2, "0"), String(now.getDate()).padStart(2, "0")].join("-");
-  const active = tasks.filter(task => task.status !== "Completed" && typeof task.dueDate === "string" && /^\d{4}-\d{2}-\d{2}/.test(task.dueDate));
-  const dueToday = active.filter(task => task.dueDate.slice(0, 10) === dateKey).length;
-  const overdue = active.filter(task => task.dueDate.slice(0, 10) < dateKey).length;
+  const groups = tasks.map(task => deadlineGroup(task, now));
+  const dueToday = groups.filter(group => group === "today").length;
+  const overdue = groups.filter(group => group === "overdue").length;
   return { total, completed, pending, dueToday, overdue, percent: total ? Math.round(completed / total * 100) : 0 };
 }

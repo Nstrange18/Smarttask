@@ -359,3 +359,19 @@ html.dark .st-task-status.is-done { color: #9ee2b9; }
   .st-workspace-header .st-theme-button,.st-avatar-link { width: 35px; height: 35px; }
   .st-avatar-link { flex-basis: 35px; }
 }
+
+.st-deadlines { display:flex; align-items:center; gap:5px; flex-wrap:wrap; margin:0 22px 14px; }
+.st-deadlines button { position:relative; isolation:isolate; color:var(--st-muted); font-size:12px; padding:8px 12px; font-weight:750; border-radius:10px; }
+.st-deadlines button:hover { background:var(--st-background); }
+.st-deadlines button[aria-pressed=true] { color:var(--st-accent-text); }
+.st-deadline-active { position:absolute; inset:0; background:var(--st-soft); border-radius:inherit; z-index:-1; }
+.st-date-today { color:var(--st-accent-text); }
+.st-late { color:var(--st-error); font-size:11px; }
+.st-check-button { position:relative; }
+.st-celebrate { position:absolute; pointer-events:none; inset:-1px; border:2px solid #36bd85; border-radius:inherit; animation:st-check-ring .52s ease-out forwards; }
+.st-celebrate::after { content:""; position:absolute; inset:0; margin:auto; width:3px; height:3px; border-radius:50%; box-shadow:0 -18px #32ca91,16px -9px #9584ff,16px 9px #ffbd55,0 18px #32ca91,-16px 9px #9584ff,-16px -9px #ffbd55; }
+@keyframes st-check-ring { from { transform:scale(.82); opacity:1; } to { transform:scale(1.7); opacity:0; } }
+@media(max-width:680px) {
+  .st-deadlines { margin:0 12px 12px; gap:2px; }
+  .st-deadlines button { font-size:11px; padding:9px 7px; }
+}

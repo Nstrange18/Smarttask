@@ -13,7 +13,7 @@ function seed() {
   return [
     { _id: "demo-1", title: "Review weekly priorities", description: "Choose the three tasks that will make the biggest difference.", dueDate: day(0), priority: "High", status: "Pending" },
     { _id: "demo-2", title: "Prepare project handoff", description: "Review deliverables and gather feedback before sharing.", dueDate: day(1), priority: "High", status: "Pending" },
-    { _id: "demo-3", title: "Update personal portfolio", description: "Refresh screenshots and write a short project summary.", dueDate: day(2), priority: "Medium", status: "Pending" },
+    { _id: "demo-3", title: "Update personal portfolio", description: "Refresh screenshots and write a short project summary.", dueDate: day(-1), priority: "Medium", status: "Pending" },
     { _id: "demo-4", title: "Organize project files", description: "Archive the materials from the last project.", dueDate: day(0), priority: "Low", status: "Completed" },
     { _id: "demo-5", title: "Plan the next sprint", description: "Break the work into achievable milestones.", dueDate: day(-1), priority: "Medium", status: "Completed" },
     { _id: "demo-6", title: "Read technical documentation", description: "Take notes and revisit the examples.", dueDate: null, priority: "Low", status: "Pending" },
