@@ -117,8 +117,9 @@ export default function TaskList({ initialCreateOpen = false, user, view = "over
   }
   const greeting = time.getHours() < 12 ? "Good morning" : time.getHours() < 18 ? "Good afternoon" : "Good evening";
   const overview = view === "overview";
-  const filterCount = [filters.status, filters.priority, sortType].filter(Boolean).length;
-  const hasFilters = Boolean(searchTerm || filters.status || filters.priority || filters.deadline || sortType);
+  const categories = [...new Set(tasks.map(task => task.category).filter(Boolean))].sort();
+  const filterCount = [filters.status, filters.priority, filters.category, sortType].filter(Boolean).length;
+  const hasFilters = Boolean(searchTerm || filters.status || filters.priority || filters.category || filters.deadline || sortType);
 
   function closeForm() {
     setIsModalOpen(false);
@@ -259,6 +260,7 @@ export default function TaskList({ initialCreateOpen = false, user, view = "over
           <div id="task-filters" className={`st-filters ${overdue ? "st-overdue-filters" : ""} ${showFilters ? "is-open" : ""}`}>
             {!overdue && <label className="st-filter"><span>Status</span><select aria-label="Status" value={filters.deadline ? "Pending" : filters.status} onChange={event => setFilters({ ...filters, status: event.target.value, deadline: "" })}><option value="">All statuses</option><option value="Pending">Pending</option><option value="Completed">Completed</option></select></label>}
             <label className="st-filter"><span>Priority</span><select aria-label="Priority" value={filters.priority} onChange={event => handleFilter("priority", event.target.value)}><option value="">All priorities</option><option>High</option><option>Medium</option><option>Low</option></select></label>
+            <label className="st-filter"><span>Category</span><select aria-label="Category" value={filters.category || ""} onChange={event => handleFilter("category", event.target.value)}><option value="">All categories</option>{categories.map(category => <option key={category}>{category}</option>)}</select></label>
             <label className="st-filter"><span>Sort</span><select aria-label="Sort" value={sortType} onChange={event => setSortType(event.target.value)}><option value="">Default</option><option value="dateAsc">Earliest due</option><option value="dateDesc">Latest due</option><option value="priority">Priority</option></select></label>
           </div>
         </div>
@@ -282,7 +284,12 @@ export default function TaskList({ initialCreateOpen = false, user, view = "over
                           <span aria-hidden="true" className="st-celebrate" />}
                         {busy ? <span className="st-spinner" /> : complete ? <Motion.span initial={reduced ? false : { scale: .5 }} animate={{ scale: 1 }} transition={motionSettings.spring}><FiCheck size={19} strokeWidth={3} /></Motion.span> : <span className="st-check-hint"><FiCheck size={16} /></span>}
                       </Button>
-                      <div className="st-task-title"><h3>{highlightText(task.title)}</h3>{task.description && <p>{highlightText(task.description)}</p>}</div>
+                      <div className="st-task-title"><h3>{highlightText(task.title)}</h3>{task.description && <p>{highlightText(task.description)}</p>}
+                        {(task.category || task.tags?.length || task.subtasks?.length) && <div className="st-task-extra">
+                          {task.category && <span>{task.category}</span>}
+                          {task.tags?.map(tag => <span key={tag}>#{tag}</span>)}
+                          {task.subtasks?.length > 0 && <span>{task.subtasks.filter(sub => sub.done).length}/{task.subtasks.length} subtasks</span>}
+                        </div>}</div>
                       <div className="st-task-meta"><span className={`st-task-date st-date-${group}`}><FiCalendar size={14} /> {group === "today" ? "Due today" : displayDueDate(task.dueDate)}</span>{!overdue && group === "overdue" && <strong className="st-late">Overdue</strong>}<span className={`st-priority st-priority-${priority.toLowerCase()}`}><span />{priority}</span><span className={`st-task-status ${complete ? "is-done" : ""}`}>Status: {task.status}</span></div>
                       <div className="st-task-actions">
                         <Button variant="ghost" className="st-icon-button" aria-label={`Edit ${task.title}`} title="Edit task" disabled={busyTask !== null} onClick={() => handleEdit(task)}><FiEdit2 size={16} aria-hidden="true" /><span>Edit</span></Button>

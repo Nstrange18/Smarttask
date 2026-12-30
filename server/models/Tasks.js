@@ -7,6 +7,9 @@ const taskSchema = new mongoose.Schema(
     priority: { type: String, default: "Medium" },
     dueDate: { type: Date },
     status: { type: String, default: "Pending" },
+    category: { type: String, default: "", maxlength: 40 },
+    tags: { type: [String], default: [] },
+    subtasks: { type: [{ title: { type: String, required: true }, done: { type: Boolean, default: false } }], default: [] },
 
     // Owner of this task.
     user: {

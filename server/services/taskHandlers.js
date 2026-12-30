@@ -26,6 +26,21 @@ export function taskInput(body, { partial = false } = {}) {
     if (!statuses.has(body.status)) throw new Error("Invalid task status.");
     input.status = body.status;
   }
+  if (has("category")) {
+    if (typeof body.category !== "string" || body.category.trim().length > 40) throw new Error("Invalid category.");
+    input.category = body.category.trim();
+  }
+  if (has("tags")) {
+    if (!Array.isArray(body.tags) || body.tags.length > 8 ||
+        body.tags.some(tag => typeof tag !== "string" || !tag.trim() || tag.trim().length > 24)) throw new Error("Invalid tags.");
+    input.tags = [...new Set(body.tags.map(tag => tag.trim()))];
+  }
+  if (has("subtasks")) {
+    if (!Array.isArray(body.subtasks) || body.subtasks.length > 20 ||
+        body.subtasks.some(sub => !sub || typeof sub.title !== "string" || !sub.title.trim() ||
+          sub.title.trim().length > 100 || typeof sub.done !== "boolean")) throw new Error("Invalid subtasks.");
+    input.subtasks = body.subtasks.map(sub => ({ title: sub.title.trim(), done: sub.done }));
+  }
   if (has("dueDate")) {
     if (body.dueDate === "" || body.dueDate === null) {
       input.dueDate = null;

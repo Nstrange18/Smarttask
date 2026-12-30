@@ -6,6 +6,7 @@ import { initialTaskForm, taskError, taskPayload } from "../lib/tasks.js";
 
 export default function TaskForm({ onClose, onSaved, editingTask }) {
   const [formData, setFormData] = useState(() => initialTaskForm(editingTask));
+  const [tagDraft, setTagDraft] = useState(() => (editingTask?.tags || []).join(", "));
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState("");
   const submitting = useRef(false);
@@ -31,7 +32,9 @@ export default function TaskForm({ onClose, onSaved, editingTask }) {
     if (submitting.current) return;
     let payload;
     try {
-      payload = taskPayload(formData);
+      payload = taskPayload({ ...formData, tags: tagDraft.split(",").map(tag => tag.trim()).filter(Boolean) });
+      if (payload.tags.length > 8 || payload.tags.some(tag => tag.length > 24)) throw new Error("Use up to 8 tags, each under 25 characters.");
+      if (payload.subtasks.some(sub => !sub.title.trim())) throw new Error("Name each subtask or remove the empty one.");
     } catch (validationError) {
       setError(validationError.message);
       return;
@@ -77,6 +80,24 @@ export default function TaskForm({ onClose, onSaved, editingTask }) {
             <span>Description</span>
             <textarea name="description" value={formData.description} onChange={handleChange} rows={4} className={inputClass + " resize-y"} />
           </label>
+          <label className="block space-y-1 text-sm">
+            <span>Category</span>
+            <input name="category" maxLength={40} value={formData.category} onChange={handleChange} placeholder="e.g. Work" className={inputClass} />
+          </label>
+          <label className="block space-y-1 text-sm">
+            <span>Tags (comma separated)</span>
+            <input aria-label="Tags" value={tagDraft} onChange={event => setTagDraft(event.target.value)} placeholder="design, planning" className={inputClass} />
+          </label>
+          <div className="st-form-subtasks"><span>Subtasks</span>
+            {formData.subtasks.map((sub, index) => <div key={index} className="st-form-subtask">
+              <input type="checkbox" aria-label={`Complete subtask ${index + 1}`} checked={sub.done}
+                onChange={event => setFormData(prev => ({ ...prev, subtasks: prev.subtasks.map((item, i) => i === index ? { ...item, done: event.target.checked } : item) }))} />
+              <input aria-label={`Subtask ${index + 1}`} maxLength={100} value={sub.title} className={inputClass}
+                onChange={event => setFormData(prev => ({ ...prev, subtasks: prev.subtasks.map((item, i) => i === index ? { ...item, title: event.target.value } : item) }))} />
+              <Button aria-label={`Remove subtask ${index + 1}`} onClick={() => setFormData(prev => ({ ...prev, subtasks: prev.subtasks.filter((_, i) => i !== index) }))}>×</Button>
+            </div>)}
+            <Button variant="secondary" disabled={formData.subtasks.length >= 20} onClick={() => setFormData(prev => ({ ...prev, subtasks: [...prev.subtasks, { title: "", done: false }] }))}>Add subtask</Button>
+          </div>
           <label className="block space-y-1 text-sm">
             <span>Due date</span>
             <input type="date" name="dueDate" value={formData.dueDate} onChange={handleChange} className={inputClass} />

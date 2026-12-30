@@ -19,10 +19,13 @@ export function filterTasks(tasks, searchTerm = "", filters = {}, sortType = "",
   };
   return tasks.filter(task => {
     const matches = !query || text(task.title).toLowerCase().includes(query)
-      || text(task.description).toLowerCase().includes(query);
+      || text(task.description).toLowerCase().includes(query)
+      || text(task.category).toLowerCase().includes(query)
+      || (task.tags || []).some(tag => text(tag).toLowerCase().includes(query));
     return matches && (!filters.deadline || deadlineGroup(task, now) === filters.deadline)
       && (!filters.status || filters.status === task.status)
-      && (!filters.priority || filters.priority === task.priority);
+      && (!filters.priority || filters.priority === task.priority)
+      && (!filters.category || filters.category === task.category);
   }).sort((a, b) => {
     if (sortType === "priority") return (priorities[b.priority] || 0) - (priorities[a.priority] || 0);
     if (sortType === "dateAsc" || sortType === "dateDesc") {
@@ -52,6 +55,9 @@ export function initialTaskForm(task) {
     dueDate: text(task?.dueDate).slice(0, 10),
     status: task?.status === "Completed" ? "Completed" : "Pending",
     priority: Object.hasOwn(priorities, task?.priority) ? task.priority : "Medium",
+    category: text(task?.category),
+    tags: Array.isArray(task?.tags) ? [...task.tags] : [],
+    subtasks: Array.isArray(task?.subtasks) ? task.subtasks.map(sub => ({ title: sub.title, done: Boolean(sub.done) })) : [],
   };
 }
 

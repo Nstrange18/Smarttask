@@ -94,3 +94,11 @@ test("database failure returns sanitized error", async () => {
   assert.equal(res.code, 500);
   assert.equal(res.body.error, "Unable to process the task request.");
 });
+
+test("task metadata is validated and scoped to editable fields", () => {
+  assert.deepEqual(taskInput({ category: " Work ", tags: ["urgent", "urgent"], subtasks: [{ title: " Review ", done: false }] }, { partial: true }), {
+    category: "Work", tags: ["urgent"], subtasks: [{ title: "Review", done: false }],
+  });
+  assert.throws(() => taskInput({ tags: Array(9).fill("x") }, { partial: true }), /tags/);
+  assert.throws(() => taskInput({ subtasks: [{ title: "x", done: "yes" }] }, { partial: true }), /subtasks/);
+});

@@ -27,7 +27,7 @@ test("highlighting is literal and highlights every repeated match", () => {
 });
 test("editable payload excludes server-controlled fields and normalizes optional values", () => {
   assert.deepEqual(taskPayload({ _id: "a", user: "other", title: " Task ", description: null, dueDate: "2026-12-29T00:00:00.000Z", status: "Pending", priority: "High" }), {
-    title: "Task", description: "", dueDate: "2026-12-29", status: "Pending", priority: "High",
+    title: "Task", description: "", dueDate: "2026-12-29", status: "Pending", priority: "High", category: "", tags: [], subtasks: [],
   });
   assert.equal(initialTaskForm(null).priority, "Medium");
   assert.throws(() => taskPayload({ title: " " }), /title/);
