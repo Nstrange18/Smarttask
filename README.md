@@ -70,6 +70,7 @@ Photo hosting requires a development CLOUDINARY_URL. Without it you can still cr
 ### Optional sample preview
 
 From client/ run `npm run dev:demo`. Open http://127.0.0.1:5174/ and select Open local demo. Sample data resets on reload. No database or live API is used.
+The demo includes categories, tags, subtasks and a weekly repeat example so you can review those interactions without setting up MongoDB.
 
 ### History
 

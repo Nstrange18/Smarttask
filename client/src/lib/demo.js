@@ -11,8 +11,8 @@ const day = offset => {
 
 function seed() {
   return [
-    { _id: "demo-1", title: "Review weekly priorities", description: "Choose the three tasks that will make the biggest difference.", dueDate: day(0), priority: "High", status: "Pending" },
-    { _id: "demo-2", title: "Prepare project handoff", description: "Review deliverables and gather feedback before sharing.", dueDate: day(1), priority: "High", status: "Pending" },
+    { _id: "demo-1", title: "Review weekly priorities", description: "Choose the three tasks that will make the biggest difference.", dueDate: day(0), priority: "High", status: "Pending", category: "Planning", tags: ["weekly"], repeat: "weekly", subtasks: [{ title: "Choose three priorities", done: false }, { title: "Block focus time", done: false }] },
+    { _id: "demo-2", title: "Prepare project handoff", description: "Review deliverables and gather feedback before sharing.", dueDate: day(1), priority: "High", status: "Pending", category: "Work", tags: ["handoff"], subtasks: [{ title: "Review deliverables", done: false }] },
     { _id: "demo-3", title: "Update personal portfolio", description: "Refresh screenshots and write a short project summary.", dueDate: day(-1), priority: "Medium", status: "Pending" },
     { _id: "demo-4", title: "Organize project files", description: "Archive the materials from the last project.", dueDate: day(0), priority: "Low", status: "Completed" },
     { _id: "demo-5", title: "Plan the next sprint", description: "Break the work into achievable milestones.", dueDate: day(-1), priority: "Medium", status: "Completed" },
@@ -21,10 +21,33 @@ function seed() {
 }
 
 let tasks;
+const editedOccurrences = new Set();
 let account = { ...demoUser };
 function getTasks() {
   if (!tasks) tasks = seed();
   return tasks;
+}
+
+function nextDemoDate(value, repeat, anchorDay) {
+  const start = value ? new Date(`${value.slice(0, 10)}T00:00:00Z`) : new Date();
+  const next = new Date(Date.UTC(start.getUTCFullYear(), start.getUTCMonth(), start.getUTCDate()));
+  const today = day(0);
+  if (repeat === "monthly") {
+    const originalDay = anchorDay || next.getUTCDate();
+    next.setUTCDate(1);
+    let upcoming = false;
+    while (!upcoming) {
+      next.setUTCMonth(next.getUTCMonth() + 1);
+      const last = new Date(Date.UTC(next.getUTCFullYear(), next.getUTCMonth() + 1, 0)).getUTCDate();
+      next.setUTCDate(Math.min(originalDay, last));
+      upcoming = next.toISOString().slice(0, 10) > today;
+      if (!upcoming) next.setUTCDate(1);
+    }
+  } else {
+    do { next.setUTCDate(next.getUTCDate() + (repeat === "weekly" ? 7 : 1)); }
+    while (next.toISOString().slice(0, 10) <= today);
+  }
+  return next.toISOString().slice(0, 10);
 }
 
 export function startDemoSession() {
@@ -68,8 +91,23 @@ export async function demoAdapter(config) {
     const index = getTasks().findIndex(task => task._id === id);
     if (index < 0) return fail(404, "Task not found.");
     if (method === "put") {
-      tasks[index] = { ...tasks[index], ...data, _id: id };
-      return result(tasks[index]);
+      const previous = tasks[index];
+      const { undoCompletion, ...fields } = data;
+      if (previous.recurrenceSource) editedOccurrences.add(id);
+      tasks[index] = { ...previous, ...fields, _id: id };
+      if (fields.dueDate) tasks[index].repeatDay = Number(fields.dueDate.slice(8, 10));
+      if (fields.status === "Pending" && undoCompletion) {
+        tasks = tasks.filter(task => task.recurrenceSource !== id || editedOccurrences.has(task._id));
+      }
+      if (fields.status === "Completed" && tasks[index].repeat && tasks[index].repeat !== "none"
+          && !tasks.some(task => task.recurrenceSource === id)) {
+        const source = tasks[index];
+        const repeatDay = source.repeatDay || (source.dueDate ? Number(source.dueDate.slice(8, 10)) : new Date().getDate());
+        tasks.unshift({ ...source, _id: crypto.randomUUID(), recurrenceSource: id, repeatDay,
+          dueDate: nextDemoDate(source.dueDate, source.repeat, repeatDay), status: "Pending",
+          subtasks: (source.subtasks || []).map(sub => ({ title: sub.title, done: false })) });
+      }
+      return result(tasks.find(task => task._id === id));
     }
     if (method === "delete") {
       tasks.splice(index, 1);
@@ -88,6 +126,7 @@ export async function demoAdapter(config) {
   if (path === "/auth/change-password" && method === "put") return result({ message: "Demo password update simulated." });
   if (path === "/auth/delete-account" && method === "delete") {
     tasks = seed();
+    editedOccurrences.clear();
     if (account.profilePic) URL.revokeObjectURL(account.profilePic);
     account = { ...demoUser };
     return result({ message: "Demo session reset." });

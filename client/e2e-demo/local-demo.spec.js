@@ -16,6 +16,23 @@ test("local demo runs independently of any backend, and task operations work", a
   expect(liveApiCalls).toBe(0);
 });
 
+test("demo subtasks and repeats match the full task flow", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Open local demo", exact: true }).first().click();
+  const rows = page.getByRole("article").filter({ hasText: "Review weekly priorities" });
+  await expect(rows).toHaveCount(1);
+  await rows.getByRole("checkbox", { name: "Complete Choose three priorities" }).click();
+  await expect(rows.getByRole("checkbox", { name: "Complete Choose three priorities" })).toBeChecked();
+  await expect(rows.getByText("1/2 subtasks")).toBeVisible();
+  await rows.getByRole("button", { name: "Mark Complete" }).click();
+  await expect(rows).toHaveCount(2);
+  const pending = rows.filter({ hasText: "Status: Pending" });
+  await expect(pending.getByRole("checkbox", { name: "Complete Choose three priorities" })).not.toBeChecked();
+  await page.getByRole("button", { name: "Undo", exact: true }).click();
+  await expect(rows).toHaveCount(1);
+  await expect(rows.getByRole("checkbox", { name: "Complete Choose three priorities" })).toBeChecked();
+});
+
 test("profile photo preview, discard, save and Overdue navigation", async ({ page }) => {
   await page.goto("/");
   await page.getByRole("button", { name: "Open local demo", exact: true }).first().click();
