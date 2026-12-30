@@ -3,6 +3,7 @@
   "private": true,
   "scripts": {
     "setup": "npm ci --prefix server && npm ci --prefix client",
+    "photos:setup": "node server/local-photos.mjs",
     "dev": "node dev.mjs",
     "dev:local": "node dev.mjs --local-db"
   }

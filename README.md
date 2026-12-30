@@ -74,6 +74,17 @@ From client/ run `npm run dev:demo`. Open http://127.0.0.1:5174/ and select Open
 
 The [original release](https://github.com/Nstrange18/Smarttask/commit/64d7cce1776afc3c00bc33283a0e4ec9344684a6) remains in the history of main.
 
+### Reuse a previous SmartTask photo configuration
+
+Stop the launcher and run the following from the repository root. Substitute the original server environment file path on your machine.
+
+```powershell
+npm run photos:setup -- "C:\Projects\smarttask\server\.env"
+npm run dev:local
+```
+
+The import reads only the CLOUDINARY_URL setting from the specified file and fills a blank setting in the ignored server/.env.local. Existing credentials are never replaced. Use a standard cloudinary://key:secret@cloud-name URL. The startup message checks the format only. Save a photo and sign back in to check remote access. Local photo uploads use the configured Cloudinary account. Keep secrets out of screenshots, commits and client files.
+
 ## Repository structure
 
 - `client/` — React interface, routes, hooks and API integration.

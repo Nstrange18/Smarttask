@@ -1,3 +1,4 @@
+import { photoConfigValid } from "./server/local-photos.mjs";
 import { spawn } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import { existsSync, writeFileSync, readFileSync } from "node:fs";
@@ -20,6 +21,12 @@ if (!existsSync(path)) {
   console.log("Created server/.env.local for development.");
 }
 const settings = parseEnv(readFileSync(path, "utf8"));
+const photoURL = settings.CLOUDINARY_URL || process.env.CLOUDINARY_URL || "";
+const photosConfigured = photoConfigValid(photoURL);
+console.log(photosConfigured
+  ? "[photos] Cloudinary settings loaded. Upload access has not been verified."
+  : photoURL ? "[photos] Invalid CLOUDINARY_URL. Check server/.env.local."
+    : "[photos] Uploads disabled. Run npm run photos:setup with your original .env path.");
 const localDB = process.argv.includes("--local-db");
 if ((!localDB && !settings.MONGO_URI) || !settings.JWT_SECRET) {
   console.error("Set MONGO_URI and JWT_SECRET in server/.env.local.");
@@ -45,7 +52,7 @@ if (localDB) {
 }
 const api = spawn(process.execPath, ["index.js"], {
   cwd: "server", stdio: ["inherit", "inherit", "inherit", "ipc"],
-  env: { ...process.env, ...settings, PORT: String(port), CLOUDINARY_URL: settings.CLOUDINARY_URL || "",
+  env: { ...process.env, ...settings, PORT: String(port), CLOUDINARY_URL: photosConfigured ? photoURL : "",
     DOTENV_CONFIG_PATH: ".env.local", SMARTTASK_LOCAL: "1", NODE_ENV: "development" },
 });
 let ui;
