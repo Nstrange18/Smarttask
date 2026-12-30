@@ -1,181 +1,104 @@
-import { useState, useEffect, useRef } from "react";
-import useTheme from "../hooks/useTheme";
+import { useEffect, useRef, useState } from "react";
+import { FiCamera, FiMail, FiUser } from "react-icons/fi";
 import { updateProfile } from "../api/user";
+import { isLocalDemo } from "../lib/demo.js";
 import { toast } from "sonner";
 import Button from "../components/ui/button.jsx";
 
+const formats = ["image/jpeg", "image/png", "image/webp"];
+
 export default function Profile({ user, setUser }) {
-  const { theme } = useTheme();
-  const isDark = theme === "dark";
+  const [name, setName] = useState(user.name || "");
+  const [email, setEmail] = useState(user.email || "");
+  const [photo, setPhoto] = useState(null);
+  const [checking, setChecking] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const picker = useRef(null);
+  const busy = useRef(false);
+  const initials = (name.trim() || "User").split(/\s+/).slice(0, 2).map(word => word[0].toUpperCase()).join("");
+  const picture = photo?.url || user.profilePic;
 
-  const [form, setForm] = useState({
-    name: user?.name || "",
-    email: user?.email || "",
-    profilePhoto: null,
-  });
-  const [isLoading, setIsLoading] = useState(false);
-  const [previewUrl, setPreviewUrl] = useState(null);
-  const saving = useRef(false);
-  useEffect(() => {
-    if (!form.profilePhoto) { setPreviewUrl(null); return; }
-    const url = URL.createObjectURL(form.profilePhoto);
-    setPreviewUrl(url);
-    return () => URL.revokeObjectURL(url);
-  }, [form.profilePhoto]);
+  useEffect(() => () => {
+    if (photo) URL.revokeObjectURL(photo.url);
+  }, [photo]);
 
-  const handleChange = (e) => {
-    setForm({ ...form, [e.target.name]: e.target.value });
-  };
-
-  const handleFile = (e) => {
-    setForm({ ...form, profilePhoto: e.target.files[0] });
-  };
-
-  const handleSubmit = async (e) => {
-    e.preventDefault();
-    if (saving.current) return;
-    saving.current = true;
-
-    const data = new FormData();
-    data.append("name", form.name);
-    data.append("email", form.email);
-    if (form.profilePhoto) data.append("profilePhoto", form.profilePhoto);
-
-    setIsLoading(true);
-
-    try {
-      const res = await updateProfile(data);
-      localStorage.setItem("user", JSON.stringify(res.data));
-      setUser(res.data);
-      setForm(prev => ({ ...prev, profilePhoto: null }));
-
-      toast.success("Profile updated", { description: "Your changes have been saved." });
-    } catch (err) {
-      toast.error("Update failed", { description: err.response?.data?.message || "Please try again." });
-    } finally {
-      saving.current = false;
-      setIsLoading(false);
+  async function choose(event) {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (!file || busy.current) return;
+    if (!formats.includes(file.type) || file.size > 5 * 1024 * 1024) {
+      toast.error("Choose a JPG, PNG or WebP image up to 5 MB.");
+      return;
     }
-  };
+    busy.current = true;
+    setChecking(true);
+    const url = URL.createObjectURL(file);
+    try {
+      const image = new Image();
+      image.src = url;
+      await image.decode();
+      setPhoto({ file, url });
+    } catch {
+      URL.revokeObjectURL(url);
+      toast.error("This image couldn’t be opened. Choose another photo.");
+    } finally {
+      busy.current = false;
+      setChecking(false);
+    }
+  }
+
+  async function submit(event) {
+    event.preventDefault();
+    if (busy.current) return;
+    if (!name.trim()) return toast.error("Enter your name.");
+    busy.current = true;
+    setSaving(true);
+    const data = new FormData();
+    data.append("name", name.trim());
+    data.append("email", email.trim());
+    if (photo) data.append("profilePhoto", photo.file);
+    try {
+      const { data: updated } = await updateProfile(data);
+      if (!isLocalDemo) localStorage.setItem("user", JSON.stringify(updated));
+      setUser(updated);
+      setName(updated.name);
+      setEmail(updated.email);
+      setPhoto(null);
+      toast.success("Profile updated", { description: isLocalDemo ? "Changes reset when you reload the demo." : "Your changes have been saved." });
+    } catch (error) {
+      toast.error("Update failed", { description: error.response?.data?.message || "Please try again." });
+    } finally {
+      busy.current = false;
+      setSaving(false);
+    }
+  }
 
   return (
-    <div
-      className={`flex min-h-screen w-full transition-colors duration-300 
-        ${isDark ? "bg-[#0d0f18]" : "bg-[#f7f7ff]"}`}
-    >
-      <div className="flex-1 flex justify-center items-center px-4 py-10">
-        <div
-          className={`w-full max-w-lg rounded-3xl p-10 animate-fadeIn shadow-xl border 
-          transition-all duration-300
-          ${
-            isDark
-              ? "bg-[#141726]/90 border-[#2c3150] backdrop-blur-xl"
-              : "bg-white/80 border-[#e5e6fb] backdrop-blur-xl"
-          }`}
-        >
-          {/* Title */}
-          <h2
-            className={`text-3xl font-bold text-center mb-6 
-            ${isDark ? "text-[#b8b9ff]" : "text-[#5a5dcf]"}`}
-          >
-            Your Profile
-          </h2>
-
-          {/* Profile Image */}
-          <div className="flex justify-center mb-6">
-            <div className="relative">
-              <img
-                src={previewUrl || user?.profilePic || "/default-avatar.png"}
-                alt="profile"
-                className={`w-36 h-36 rounded-full object-cover shadow-md border-4 
-                ${
-                  isDark
-                    ? "border-[#2d3050] shadow-[#1f223a]"
-                    : "border-[#dcdcff] shadow-[#e6e8ff]"
-                }`}
-              />
+    <section className="st-profile">
+      <h1>Your profile</h1>
+      <form onSubmit={submit}>
+        <div className="st-photo-row">
+          <input hidden type="file" accept={formats.join(",")} ref={picker} onChange={choose} aria-label="Profile photo" />
+          <Button className="st-portrait" aria-label="Choose profile picture" disabled={saving || checking} onClick={() => picker.current.click()}>
+            {picture ? <img key={picture} src={picture} alt="Profile preview" /> : <span>{initials}</span>}
+            <span className="st-camera"><FiCamera size={17} aria-hidden="true" /></span>
+          </Button>
+          <div>
+            <div className="st-photo-controls">
+              <Button variant="secondary" disabled={saving || checking} onClick={() => picker.current.click()}>
+                {checking ? "Checking…" : picture ? "Change photo" : "Upload photo"}
+              </Button>
+              {photo && <Button variant="ghost" disabled={saving || checking} onClick={() => setPhoto(null)}>Discard</Button>}
             </div>
+            <p role="status">{photo ? "Preview only. Update your profile to save." : "JPG, PNG or WebP · Up to 5 MB"}</p>
           </div>
-
-          {/* FORM */}
-          <form onSubmit={handleSubmit} className="space-y-5">
-            {/* Upload */}
-            <div className="text-center">
-              <label
-                className={`block text-sm mb-1 
-                ${isDark ? "text-gray-300" : "text-gray-500"}`}
-              >
-                Change Profile Photo
-              </label>
-
-              <input
-                type="file"
-                onChange={handleFile}
-                className={`
-                  text-sm cursor-pointer rounded-lg
-                  file:px-4 file:py-2 file:rounded-lg file:border-none
-                  file:text-white file:cursor-pointer
-                  transition
-                  ${
-                    isDark
-                      ? "file:bg-[#6b6fff] text-[#dadaff]"
-                      : "file:bg-brand text-[#5a5dcf]"
-                  }
-                `}
-              />
-            </div>
-
-            {/* Name */}
-            <input
-              name="name"
-              aria-label="Name"
-              required
-              value={form.name}
-              onChange={handleChange}
-              placeholder="Name"
-              className={`w-full p-3 rounded-xl border shadow-sm transition
-                focus:ring-2 focus:outline-none
-                ${
-                  isDark
-                    ? "bg-[#1b1e2d] border-[#2f3357] text-gray-200 focus:ring-[#7f82ff]"
-                    : "bg-white border-[#ddddef] text-gray-700 focus:ring-brand"
-                }`}
-            />
-
-            {/* Email */}
-            <input
-              name="email"
-              type="email"
-              aria-label="Email"
-              required
-              value={form.email}
-              onChange={handleChange}
-              placeholder="Email"
-              className={`w-full p-3 rounded-xl border shadow-sm transition
-                focus:ring-2 focus:outline-none
-                ${
-                  isDark
-                    ? "bg-[#1b1e2d] border-[#2f3357] text-gray-200 focus:ring-[#7f82ff]"
-                    : "bg-white border-[#ddddef] text-gray-700 focus:ring-brand"
-                }`}
-            />
-
-            {/* Submit Button */}
-            <Button
-              type="submit"
-              disabled={isLoading}
-              className={`w-full mt-4 py-3 rounded-xl font-medium text-white shadow-md transition
-                ${
-                  isDark
-                    ? "bg-[#7f82ff] hover:bg-[#9a9dff]"
-                    : "bg-brand hover:bg-[#5f63e6]"
-                }`}
-            >
-              {isLoading ? "Updating..." : "Update Profile"}
-            </Button>
-          </form>
         </div>
-      </div>
-    </div>
+        <div className="st-profile-fields">
+          <label>Name<span><FiUser aria-hidden="true" /><input name="name" autoComplete="name" required disabled={saving} value={name} onChange={event => setName(event.target.value)} /></span></label>
+          <label>Email<span><FiMail aria-hidden="true" /><input type="email" name="email" autoComplete="email" required disabled={saving} value={email} onChange={event => setEmail(event.target.value)} /></span></label>
+        </div>
+        <footer><Button type="submit" variant="primary" disabled={saving || checking}>{saving ? "Updating…" : "Update Profile"}</Button></footer>
+      </form>
+    </section>
   );
 }

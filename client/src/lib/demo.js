@@ -77,12 +77,18 @@ export async function demoAdapter(config) {
     }
   }
   if (path === "/auth/profile" && method === "put") {
+    const photo = data.get("profilePhoto");
+    if (photo instanceof File) {
+      if (account.profilePic) URL.revokeObjectURL(account.profilePic);
+      account.profilePic = URL.createObjectURL(photo);
+    }
     account = { ...account, name: data.get("name") || account.name, email: data.get("email") || account.email };
     return result(account);
   }
   if (path === "/auth/change-password" && method === "put") return result({ message: "Demo password update simulated." });
   if (path === "/auth/delete-account" && method === "delete") {
     tasks = seed();
+    if (account.profilePic) URL.revokeObjectURL(account.profilePic);
     account = { ...demoUser };
     return result({ message: "Demo session reset." });
   }

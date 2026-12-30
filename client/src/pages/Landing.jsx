@@ -24,7 +24,7 @@ function WorkspacePreview() {
         <div className="st-preview-top"><div className="st-preview-dots"><i /><i /><i /></div><span>smarttask / workspace</span><span className="st-preview-live">Preview</span></div>
         <div className="st-preview-content">
           <div className="st-preview-nav" aria-hidden="true">
-            <div className="st-preview-logo"><FiCheck size={18} /></div>
+            <img className="st-preview-logo" alt="" src="/smarttask-ribbon.svg" />
             <span className="st-preview-nav-active"><FiGrid size={16} /></span><span><FiList size={16} /></span><span><FiCalendar size={16} /></span>
           </div>
           <div className="st-preview-main">

@@ -15,3 +15,36 @@ test("local demo runs independently of any backend, and task operations work", a
   await expect(page.getByText("Task created.", { exact: true })).toBeVisible();
   expect(liveApiCalls).toBe(0);
 });
+
+test("profile photo preview, discard, save and Overdue navigation", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Open local demo", exact: true }).first().click();
+  await page.getByRole("link", { name: "Profile", exact: true }).click();
+  const picker = page.locator('input[type="file"]');
+  await expect(picker).toBeHidden();
+  const png = await page.locator(".st-portrait").screenshot();
+  const file = { name: "portrait.png", mimeType: "image/png", buffer: png };
+  const chooser = page.waitForEvent("filechooser");
+  await page.getByRole("button", { name: "Upload photo" }).click();
+  await (await chooser).setFiles(file);
+  await expect(page.getByAltText("Profile preview")).toBeVisible();
+  await page.getByRole("button", { name: "Discard" }).click();
+  await expect(page.getByAltText("Profile preview")).toHaveCount(0);
+  await picker.setInputFiles(file);
+  await expect(page.getByAltText("Profile preview")).toBeVisible();
+  await page.getByRole("button", { name: "Update Profile" }).click();
+  await expect(page.locator(".st-avatar-link img")).toBeVisible();
+  await page.getByRole("link", { name: "Overdue", exact: true }).click();
+  await expect(page).toHaveURL(/\/dashboard\/overdue$/);
+  await expect(page.getByRole("heading", { name: "Update personal portfolio" })).toBeVisible();
+  await expect(page.getByRole("article")).toHaveCount(1);
+  await page.getByRole("button", { name: "Mark Complete" }).click();
+  await expect(page.getByRole("heading", { name: "No overdue tasks" })).toBeVisible();
+  await page.getByRole("button", { name: "Undo" }).click();
+  await expect(page.getByRole("article")).toHaveCount(1);
+  await page.setViewportSize({ width: 320, height: 700 });
+  await page.getByRole("button", { name: "Open menu" }).click();
+  await page.getByRole("link", { name: "Profile", exact: true }).click();
+  await expect(page.getByAltText("Profile preview")).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+});
