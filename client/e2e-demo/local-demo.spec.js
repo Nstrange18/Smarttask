@@ -48,3 +48,34 @@ test("profile photo preview, discard, save and Overdue navigation", async ({ pag
   await expect(page.getByAltText("Profile preview")).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });
+
+test("Overdue supports Undo for editing status and details, and confirmed deletion", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Open local demo", exact: true }).first().click();
+  await page.getByRole("link", { name: "Overdue", exact: true }).click();
+  const row = page.getByRole("article");
+  const dialog = page.getByRole("dialog");
+  const undo = page.getByRole("button", { name: "Undo", exact: true });
+  await row.getByRole("button", { name: "Edit Update personal portfolio" }).click();
+  await dialog.getByLabel("Task title").fill("Publish portfolio");
+  await dialog.getByLabel("Status").selectOption("Completed");
+  await dialog.getByRole("button", { name: "Save Task" }).click();
+  await expect(page.getByText("Task completed", { exact: true })).toBeVisible();
+  await expect(row).toHaveCount(0);
+  await undo.click();
+  await expect(row).toContainText("Update personal portfolio");
+  await row.getByRole("button", { name: "Edit Update personal portfolio" }).click();
+  await dialog.getByLabel("Description").fill("New draft");
+  await dialog.getByRole("button", { name: "Save Task" }).click();
+  await expect(row).toContainText("New draft");
+  await undo.click();
+  await expect(row).toContainText("Refresh screenshots");
+  await row.getByRole("button", { name: "Delete Update personal portfolio" }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Delete task" }).click();
+  await expect(row).toHaveCount(0);
+  await undo.click();
+  await expect(row).toContainText("Update personal portfolio");
+  await expect(row).toContainText("Refresh screenshots");
+  await expect(row).toContainText("Medium");
+  await expect(row).toContainText("Status: Pending");
+});

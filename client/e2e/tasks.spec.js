@@ -315,3 +315,16 @@ test("completion feedback waits for success and honors reduced motion", async ({
   await expect(page.getByRole("button", { name: "Undo" })).toBeVisible();
   await expect(page.locator(".st-celebrate")).toHaveCount(0);
 });
+
+test("a rejected Undo keeps the persisted status and reports the error", async ({ page }) => {
+  const api = await setup(page);
+  await page.goto("/dashboard");
+  const row = page.getByRole("article").filter({ hasText: "Plan [work]" });
+  await row.getByRole("button", { name: "Mark Complete" }).click();
+  await expect(row).toContainText("Status: Completed");
+  api.failMutation(true);
+  await page.getByRole("button", { name: "Undo", exact: true }).click();
+  await expect(page.getByText("Couldn’t undo", { exact: true })).toBeVisible();
+  await expect(row).toContainText("Status: Completed");
+  expect(api.mutations()).toBe(2);
+});

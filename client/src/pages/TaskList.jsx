@@ -8,7 +8,7 @@ import { AnimatePresence, motion as Motion, useReducedMotion } from "motion/reac
 import Button from "../components/ui/button.jsx";
 import ConfirmDialog from "../components/ui/alert-dialog.jsx";
 import { cardVariants, motionSettings } from "../lib/motion.js";
-import { deadlineGroup, displayDueDate, filterTasks, highlightParts, taskError, upsertTask, taskStats } from "../lib/tasks.js";
+import { initialTaskForm, deadlineGroup, displayDueDate, filterTasks, highlightParts, taskError, upsertTask, taskStats } from "../lib/tasks.js";
 
 const deadlines = [["", "All dates"], ["overdue", "Overdue"], ["today", "Today"], ["upcoming", "Upcoming"], ["undated", "No date"]];
 const defaults = { status: "", priority: "", deadline: "" };
@@ -128,42 +128,86 @@ export default function TaskList({ initialCreateOpen = false, user, view = "over
     setEditingTask(null);
     setIsModalOpen(true);
   }
-  async function handleDelete(id) {
+  function offerUndo(message, title, previous, patch) {
+    if (!active.current) return;
+    clearUndo();
+    const notice = toast.success(message, {
+      description: title,
+      duration: 6000,
+      action: { label: "Undo", onClick: () => {
+        if (active.current && undo.current === notice) restore(previous, patch);
+      } },
+    });
+    undo.current = notice;
+  }
+
+  async function restore(previous, patch) {
     if (actionLock.current) return;
     clearUndo();
     setCelebration(null);
     actionLock.current = true;
-    setBusyTask(id);
+    setBusyTask(previous._id);
     try {
-      await api.delete(`/tasks/${id}`);
-      setTasks(prev => prev.filter(task => task._id !== id));
-      toast.success("Task deleted.");
+      // A hard-deleted task gets a fresh server ID. Never submit ownership or IDs.
+      const { data } = patch
+        ? await api.put(`/tasks/${previous._id}`, patch)
+        : await api.post("/tasks", initialTaskForm(previous));
+      if (!active.current) return;
+      if (!data?._id || (patch && data._id !== previous._id)) throw new Error("Invalid task response");
+      setTasks(prev => upsertTask(prev, data));
+      toast.success(patch ? "Change undone." : "Task restored.");
+    } catch (error) {
+      if (active.current) toast.error("Couldn’t undo", {
+        description: taskError(error, "Check your task list and try again."),
+      });
+    } finally {
+      actionLock.current = false;
+      setBusyTask(null);
+    }
+  }
+
+  function applyUpdate(previous, updated) {
+    setTasks(prev => upsertTask(prev, updated));
+    const before = initialTaskForm(previous);
+    const after = initialTaskForm(updated);
+    const patch = Object.fromEntries(Object.entries(before).filter(([key, value]) => after[key] !== value));
+    if (!Object.keys(patch).length) {
+      toast.success("Task updated.");
+      return;
+    }
+    const completed = patch.status === "Pending";
+    if (completed && !reduced) setCelebration(updated._id);
+    const message = completed ? "Task completed" : patch.status ? "Task reopened." : "Task updated.";
+    offerUndo(message, updated.title, previous, patch);
+  }
+
+  async function handleDelete(task) {
+    if (actionLock.current) return;
+    clearUndo();
+    setCelebration(null);
+    actionLock.current = true;
+    setBusyTask(task._id);
+    try {
+      await api.delete(`/tasks/${task._id}`);
+      if (!active.current) return;
+      setTasks(prev => prev.filter(item => item._id !== task._id));
+      offerUndo("Task deleted.", task.title, task, null);
     } catch (error) {
       throw new Error(taskError(error, "Unable to delete task. Please try again."));
     } finally { actionLock.current = false; setBusyTask(null); }
   }
-  async function handleComplete(id, status) {
+
+  async function handleComplete(task, status) {
     if (actionLock.current) return;
     clearUndo();
     setCelebration(null);
     actionLock.current = true;
-    setBusyTask(id);
+    setBusyTask(task._id);
     try {
-      const { data } = await api.put(`/tasks/${id}`, { status });
+      const { data } = await api.put(`/tasks/${task._id}`, { status });
       if (!active.current) return;
-      if (!data || data._id !== id || data.status !== status) throw new Error("Invalid task response");
-      setTasks(prev => upsertTask(prev, data));
-      if (status === "Completed") {
-        if (!reduced) setCelebration(id);
-        const notice = toast.success("Task completed", {
-          description: data.title,
-          duration: 6000,
-          action: { label: "Undo", onClick: () => {
-            if (undo.current === notice) handleComplete(id, "Pending");
-          } },
-        });
-        undo.current = notice;
-      } else toast.success("Task reopened.");
+      if (!data || data._id !== task._id || data.status !== status) throw new Error("Invalid task response");
+      applyUpdate(task, data);
     } catch (error) {
       toast.error(taskError(error, "Unable to update task. Please try again."));
     } finally { actionLock.current = false; setBusyTask(null); }
@@ -175,8 +219,12 @@ export default function TaskList({ initialCreateOpen = false, user, view = "over
     setIsModalOpen(true);
   }
   function handleSaved(task) {
-    setTasks(prev => upsertTask(prev, task));
-    toast.success(editingTask ? "Task updated." : "Task created.");
+    if (!active.current) return;
+    if (editingTask) applyUpdate(editingTask, task);
+    else {
+      setTasks(prev => upsertTask(prev, task));
+      toast.success("Task created.");
+    }
     closeForm();
   }
 
@@ -222,8 +270,8 @@ export default function TaskList({ initialCreateOpen = false, user, view = "over
                     <Motion.article key={task._id} layout={!reduced} variants={cardVariants}
                       initial={reduced ? false : "initial"} animate="animate" exit={reduced ? undefined : "exit"}
                       transition={motionSettings.spring} className={`st-task-row ${complete ? "is-completed" : ""}`}>
-                      <Button aria-label={complete ? "Reopen task" : "Mark Complete"} title={complete ? "Reopen task" : "Mark complete"}
-                        disabled={busyTask !== null} className={`st-check-button ${complete ? "is-checked" : ""}`} onClick={() => handleComplete(task._id, complete ? "Pending" : "Completed")}>
+                      <Button aria-pressed={complete} aria-label={complete ? "Reopen task" : "Mark Complete"} title={complete ? "Reopen task" : "Mark complete"}
+                        disabled={busyTask !== null} className={`st-check-button ${complete ? "is-checked" : ""}`} onClick={() => handleComplete(task, complete ? "Pending" : "Completed")}>
                         {complete && celebration === task._id && !reduced &&
                           <span aria-hidden="true" className="st-celebrate" />}
                         {busy ? <span className="st-spinner" /> : complete ? <Motion.span initial={reduced ? false : { scale: .5 }} animate={{ scale: 1 }} transition={motionSettings.spring}><FiCheck size={19} strokeWidth={3} /></Motion.span> : <span className="st-check-hint"><FiCheck size={16} /></span>}
@@ -243,8 +291,8 @@ export default function TaskList({ initialCreateOpen = false, user, view = "over
           </>}
       </section>
       <ConfirmDialog open={Boolean(deleteTask)} onOpenChange={open => { if (!open) setDeleteTask(null); }}
-        title="Delete task?" description={deleteTask ? `“${deleteTask.title}” will be permanently deleted. This cannot be undone.` : ""}
-        confirmLabel="Delete task" onConfirm={() => handleDelete(deleteTask._id)} />
+        title="Delete task?" description={deleteTask ? `“${deleteTask.title}” will be deleted. You can restore it from the notification for six seconds.` : ""}
+        confirmLabel="Delete task" onConfirm={() => handleDelete(deleteTask)} />
       {isModalOpen && !loading && !loadError && <TaskForm key={editingTask?._id || "new"} onClose={closeForm} onSaved={handleSaved} editingTask={editingTask} />}
     </div>
   );

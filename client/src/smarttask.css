@@ -216,9 +216,11 @@ html.dark .st-tone-amber { background: #493b28; color: #f8d092; }
 .st-task-row:last-child { border-bottom: 0; }
 .st-task-row:hover .st-task-title h3 { color: var(--st-accent-text); }
 .st-check-button { width: 31px; height: 31px; border: 1px solid var(--st-border); border-radius: 9px; display: grid; place-items: center; color: var(--st-muted); background: var(--st-surface-raised); }
-.st-check-hint { opacity: .22; display: grid; place-items: center; }
+.st-check-button:not(.is-checked) { border:2px solid var(--st-ring); color:var(--st-accent-text); background:var(--st-surface); transition:background .16s; }
+.st-check-button:not(.is-checked):hover { background:var(--st-soft); }
+.st-check-hint { opacity:0; transform:scale(.6); transition:opacity .15s, transform .22s var(--st-ease); display: grid; place-items: center; }
 .st-check-button:hover { color: var(--st-accent-text); border-color: var(--st-ring); }
-.st-check-button:hover .st-check-hint { opacity: 1; }
+.st-check-button:is(:hover,:focus-visible) .st-check-hint { opacity:1; transform:scale(1); }
 .st-check-button.is-checked { color: #fff; background: #27835a; border-color: #27835a; }
 .st-check-button.is-checked > span { display: grid; place-items: center; }
 .st-task-title { min-width: 0; }
