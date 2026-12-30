@@ -55,6 +55,7 @@ export function initialTaskForm(task) {
     dueDate: text(task?.dueDate).slice(0, 10),
     status: task?.status === "Completed" ? "Completed" : "Pending",
     priority: Object.hasOwn(priorities, task?.priority) ? task.priority : "Medium",
+    repeat: ["daily", "weekly", "monthly"].includes(task?.repeat) ? task.repeat : "none",
     category: text(task?.category),
     tags: Array.isArray(task?.tags) ? [...task.tags] : [],
     subtasks: Array.isArray(task?.subtasks) ? task.subtasks.map(sub => ({ title: sub.title, done: Boolean(sub.done) })) : [],

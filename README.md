@@ -10,6 +10,7 @@ SmartTask is a full-stack task management application built by Allen Nwuba to he
 - Account signup, login and account-management workflows.
 - Create, list, update and delete tasks through an authenticated API.
 - Organize day-to-day work through a focused dashboard.
+- Check subtasks directly in the list. Set daily, weekly or monthly repeat rules; completing a task schedules its next occurrence with unchecked subtasks.
 
 ## Screenshots (original release)
 
@@ -113,6 +114,8 @@ npm test
 ```
 
 The frontend unit suite covers data normalization, filtering, sorting and literal search. The backend unit suite checks ownership-scoped task operations and input validation using a mocked model. Playwright scenarios use a mock API and isolated browser state; they do not use production accounts or databases. The browser suites do not verify production services.
+
+Repeats create the next dated task when you mark the current one complete. Missed dates advance to the next future occurrence; monthly repeats retain the original day when possible (the 31st uses the last day in shorter months). Undo removes the generated occurrence if it has not been edited. This is a completion-driven schedule, not a background reminder service.
 
 ### Shared UI and motion
 

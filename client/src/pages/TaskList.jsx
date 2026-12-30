@@ -87,6 +87,14 @@ export default function TaskList({ initialCreateOpen = false, user, view = "over
     if (undo.current) toast.dismiss(undo.current);
     undo.current = null;
   }
+  async function refreshTasks() {
+    try {
+      const { data } = await api.get("/tasks");
+      if (active.current && Array.isArray(data)) setTasks(data);
+    } catch {
+      if (active.current) toast.error("Could not refresh tasks. Reload to see the latest list.");
+    }
+  }
   const navigate = useNavigate();
 
   useEffect(() => {
@@ -153,11 +161,12 @@ export default function TaskList({ initialCreateOpen = false, user, view = "over
     try {
       // A hard-deleted task gets a fresh server ID. Never submit ownership or IDs.
       const { data } = patch
-        ? await api.put(`/tasks/${previous._id}`, patch)
+        ? await api.put(`/tasks/${previous._id}`, patch.status === "Pending" ? { ...patch, undoCompletion: true } : patch)
         : await api.post("/tasks", initialTaskForm(previous));
       if (!active.current) return;
       if (!data?._id || (patch && data._id !== previous._id)) throw new Error("Invalid task response");
       setTasks(prev => upsertTask(prev, data));
+      if (patch?.status) refreshTasks();
       toast.success(patch ? "Change undone." : "Task restored.");
     } catch (error) {
       if (active.current) toast.error("Couldn’t undo", {
@@ -171,6 +180,7 @@ export default function TaskList({ initialCreateOpen = false, user, view = "over
 
   function applyUpdate(previous, updated) {
     setTasks(prev => upsertTask(prev, updated));
+    if (previous.status !== updated.status && updated.repeat && updated.repeat !== "none") refreshTasks();
     const before = initialTaskForm(previous);
     const after = initialTaskForm(updated);
     const patch = Object.fromEntries(Object.entries(before).filter(([key, value]) => after[key] !== value));
@@ -213,6 +223,21 @@ export default function TaskList({ initialCreateOpen = false, user, view = "over
       applyUpdate(task, data);
     } catch (error) {
       toast.error(taskError(error, "Unable to update task. Please try again."));
+    } finally { actionLock.current = false; setBusyTask(null); }
+  }
+  async function handleSubtask(task, index) {
+    if (actionLock.current) return;
+    clearUndo();
+    actionLock.current = true;
+    setBusyTask(task._id);
+    try {
+      const subtasks = task.subtasks.map((sub, i) => ({ title: sub.title, done: i === index ? !sub.done : Boolean(sub.done) }));
+      const { data } = await api.put(`/tasks/${task._id}`, { subtasks });
+      if (!active.current) return;
+      if (!data || data._id !== task._id) throw new Error("Invalid task response");
+      applyUpdate(task, data);
+    } catch (error) {
+      toast.error(taskError(error, "Could not update subtask."));
     } finally { actionLock.current = false; setBusyTask(null); }
   }
   function handleEdit(task) {
@@ -285,10 +310,18 @@ export default function TaskList({ initialCreateOpen = false, user, view = "over
                         {busy ? <span className="st-spinner" /> : complete ? <Motion.span initial={reduced ? false : { scale: .5 }} animate={{ scale: 1 }} transition={motionSettings.spring}><FiCheck size={19} strokeWidth={3} /></Motion.span> : <span className="st-check-hint"><FiCheck size={16} /></span>}
                       </Button>
                       <div className="st-task-title"><h3>{highlightText(task.title)}</h3>{task.description && <p>{highlightText(task.description)}</p>}
-                        {(task.category || task.tags?.length || task.subtasks?.length) && <div className="st-task-extra">
+                        {(task.category || task.tags?.length || task.subtasks?.length || (task.repeat && task.repeat !== "none")) && <div className="st-task-extra">
                           {task.category && <span>{task.category}</span>}
+                          {task.repeat && task.repeat !== "none" && <span>Repeats {task.repeat}</span>}
                           {task.tags?.map(tag => <span key={tag}>#{tag}</span>)}
                           {task.subtasks?.length > 0 && <span>{task.subtasks.filter(sub => sub.done).length}/{task.subtasks.length} subtasks</span>}
+                        </div>}
+                        {task.subtasks?.length > 0 && <div className="st-inline-subtasks">
+                          {task.subtasks.map((sub, index) => <label key={sub._id || index}>
+                            <input type="checkbox" checked={Boolean(sub.done)} disabled={busyTask !== null}
+                              onChange={() => handleSubtask(task, index)} aria-label={`Complete ${sub.title}`} />
+                            <span className={sub.done ? "is-done" : ""}>{sub.title}</span>
+                          </label>)}
                         </div>}</div>
                       <div className="st-task-meta"><span className={`st-task-date st-date-${group}`}><FiCalendar size={14} /> {group === "today" ? "Due today" : displayDueDate(task.dueDate)}</span>{!overdue && group === "overdue" && <strong className="st-late">Overdue</strong>}<span className={`st-priority st-priority-${priority.toLowerCase()}`}><span />{priority}</span><span className={`st-task-status ${complete ? "is-done" : ""}`}>Status: {task.status}</span></div>
                       <div className="st-task-actions">

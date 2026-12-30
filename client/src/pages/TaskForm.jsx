@@ -102,6 +102,12 @@ export default function TaskForm({ onClose, onSaved, editingTask }) {
             <span>Due date</span>
             <input type="date" name="dueDate" value={formData.dueDate} onChange={handleChange} className={inputClass} />
           </label>
+          <label className="block space-y-1 text-sm">
+            <span>Repeat after completion</span>
+            <select name="repeat" value={formData.repeat} onChange={handleChange} className={inputClass}>
+              <option value="none">Does not repeat</option><option value="daily">Daily</option><option value="weekly">Weekly</option><option value="monthly">Monthly</option>
+            </select>
+          </label>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <label className="block space-y-1 text-sm">
               <span>Status</span>

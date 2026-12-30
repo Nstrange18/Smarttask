@@ -433,3 +433,7 @@ html.dark .st-task-status.is-done { color: #9ee2b9; }
 .st-form-subtask input[type=checkbox] { width:20px; height:20px; accent-color:var(--st-primary); flex:none; }
 .st-task-extra { display:flex; flex-wrap:wrap; gap:6px; margin-top:6px; font-size:11px; color:var(--st-muted); }
 .st-task-extra span { background:var(--st-soft); padding:3px 7px; border-radius:7px; }
+.st-inline-subtasks { display:grid; gap:6px; margin-top:10px; }
+.st-inline-subtasks label { display:flex; align-items:center; gap:8px; font-size:12px; color:var(--st-muted); cursor:pointer; }
+.st-inline-subtasks input { accent-color:var(--st-primary); width:18px; height:18px; flex:none; }
+.st-inline-subtasks .is-done { text-decoration:line-through; }

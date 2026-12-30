@@ -102,3 +102,44 @@ test("task metadata is validated and scoped to editable fields", () => {
   assert.throws(() => taskInput({ tags: Array(9).fill("x") }, { partial: true }), /tags/);
   assert.throws(() => taskInput({ subtasks: [{ title: "x", done: "yes" }] }, { partial: true }), /subtasks/);
 });
+
+test("repeat dates advance and completion creates one owned successor", async () => {
+  const { nextOccurrence } = await import("../services/taskHandlers.js");
+  assert.equal(nextOccurrence("2026-01-31", "monthly", new Date("2026-02-01")).toISOString().slice(0, 10), "2026-02-28");
+  assert.equal(nextOccurrence("2026-01-31", "monthly", new Date("2026-03-01")).toISOString().slice(0, 10), "2026-03-31");
+  assert.equal(nextOccurrence("2026-02-28", "monthly", new Date("2026-03-01"), 31).toISOString().slice(0, 10), "2026-03-31");
+  assert.equal(nextOccurrence("2026-12-01", "weekly", new Date("2026-12-30")).toISOString().slice(0, 10), "2027-01-05");
+  let upserts = 0;
+  const handlers = createTaskHandlers({
+    findOneAndUpdate: async () => ({ _id: id, title: "Repeat", dueDate: "2027-01-01", repeat: "daily", tags: [], subtasks: [] }),
+    updateOne: async (filter, update, options) => {
+      assert.equal(filter.user, owner);
+      assert.equal(filter.recurrenceSource, id);
+      assert.equal(options.upsert, true);
+      assert.equal(update.$setOnInsert.status, "Pending");
+      upserts++;
+    },
+  });
+  const res = response();
+  await handlers.update(request({ status: "Completed" }), res);
+  assert.equal(res.code, 200);
+  assert.equal(upserts, 1);
+});
+
+test("undoing completion removes only an untouched generated task", async () => {
+  let removed = false;
+  const handlers = createTaskHandlers({
+    findOneAndUpdate: async () => ({ _id: id, repeat: "weekly", status: "Pending" }),
+    deleteOne: async filter => {
+      assert.equal(filter.user, owner);
+      assert.equal(filter.recurrenceSource, id);
+      assert.equal(filter.status, "Pending");
+      assert.deepEqual(filter.$expr, { $eq: ["$createdAt", "$updatedAt"] });
+      removed = true;
+    },
+  });
+  const res = response();
+  await handlers.update(request({ status: "Pending", undoCompletion: true }), res);
+  assert.equal(res.code, 200);
+  assert.equal(removed, true);
+});

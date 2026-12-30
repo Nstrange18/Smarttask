@@ -26,6 +26,10 @@ export function taskInput(body, { partial = false } = {}) {
     if (!statuses.has(body.status)) throw new Error("Invalid task status.");
     input.status = body.status;
   }
+  if (has("repeat")) {
+    if (!["none", "daily", "weekly", "monthly"].includes(body.repeat)) throw new Error("Invalid repeat schedule.");
+    input.repeat = body.repeat;
+  }
   if (has("category")) {
     if (typeof body.category !== "string" || body.category.trim().length > 40) throw new Error("Invalid category.");
     input.category = body.category.trim();
@@ -52,6 +56,30 @@ export function taskInput(body, { partial = false } = {}) {
     }
   }
   return input;
+}
+
+export function nextOccurrence(date, repeat, now = new Date(), anchorDay) {
+  if (!["daily", "weekly", "monthly"].includes(repeat)) return null;
+  const start = date ? new Date(date) : new Date(now);
+  if (Number.isNaN(start.getTime())) return null;
+  const next = new Date(Date.UTC(start.getUTCFullYear(), start.getUTCMonth(), start.getUTCDate()));
+  if (repeat === "monthly") {
+    const day = Number.isInteger(anchorDay) && anchorDay >= 1 && anchorDay <= 31 ? anchorDay : next.getUTCDate();
+    next.setUTCDate(1);
+    do {
+      next.setUTCMonth(next.getUTCMonth() + 1);
+      const last = new Date(Date.UTC(next.getUTCFullYear(), next.getUTCMonth() + 1, 0)).getUTCDate();
+      next.setUTCDate(Math.min(day, last));
+      if (next > new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()))) break;
+      next.setUTCDate(1);
+    } while (true);
+    return next;
+  } else next.setUTCDate(next.getUTCDate() + (repeat === "weekly" ? 7 : 1));
+  const today = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
+  while (next <= today) {
+    next.setUTCDate(next.getUTCDate() + (repeat === "weekly" ? 7 : 1));
+  }
+  return next;
 }
 
 export function createTaskHandlers(Task) {
@@ -95,10 +123,31 @@ export function createTaskHandlers(Task) {
       try {
         const task = await Task.findOneAndUpdate(
           { _id: req.params.id, user: req.user.id },
-          { $set: input },
+          { $set: { ...input, ...(input.dueDate ? { repeatDay: input.dueDate.getUTCDate() } : {}) } },
           { new: true, runValidators: true }
         );
-        return task ? res.json(task) : missing(res);
+        if (!task) return missing(res);
+        if (input.status === "Pending" && req.body.undoCompletion === true) {
+          // Remove only a generated occurrence that has not been edited in another tab.
+          await Task.deleteOne({ user: req.user.id, recurrenceSource: task._id, status: "Pending",
+            $expr: { $eq: ["$createdAt", "$updatedAt"] } });
+        }
+        if (input.status === "Completed" && task.repeat && task.repeat !== "none") {
+          const anchorDay = task.repeatDay || (task.dueDate ? new Date(task.dueDate).getUTCDate() : new Date().getUTCDate());
+          const dueDate = nextOccurrence(task.dueDate, task.repeat, new Date(), anchorDay);
+          await Task.updateOne(
+            { user: req.user.id, recurrenceSource: task._id },
+            { $setOnInsert: {
+              user: req.user.id, recurrenceSource: task._id, title: task.title,
+              description: task.description, priority: task.priority,
+              category: task.category, tags: task.tags, repeat: task.repeat, repeatDay: anchorDay,
+              subtasks: task.subtasks?.map(sub => ({ title: sub.title, done: false })) || [],
+              status: "Pending", dueDate,
+            } },
+            { upsert: true }
+          ).catch(error => { if (error.code !== 11000) throw error; });
+        }
+        return res.json(task);
       } catch { return failure(res); }
     },
     async remove(req, res) {
