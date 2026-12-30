@@ -1,11 +1,7 @@
+import "dotenv/config";
 import { v2 as cloudinary } from "cloudinary";
-import dotenv from "dotenv";
 
-dotenv.config(); // Load .env
-
-cloudinary.config({
-  cloud_name: "dn62y3zbk",
-  api_key: process.env.CLOUDINARY_URL.split("://")[1].split(":")[0],
-  api_secret: process.env.CLOUDINARY_URL.split(":")[2].split("@")[0],
-});
+// Let the SDK read CLOUDINARY_URL, including the account's cloud name.
+const config = cloudinary.config(true);
+export const photosEnabled = Boolean(config.cloud_name && config.api_key && config.api_secret);
 export default cloudinary;

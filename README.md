@@ -42,46 +42,28 @@ flowchart LR
 
 Use a Node.js version compatible with Vite 7 (Node 22.12+ within the 22.x line is a suitable choice).
 
-### Fast UI preview (no server, database, account or API keys)
+### Full-stack development on main
 
-From this branch’s repository root:
-
-```sh
-cd client
-npm ci
-npm run dev:demo
-```
-
-Open http://127.0.0.1:5174/ and choose **Open local demo**. Sample tasks are held in memory and reset on reload. This mode is restricted to Vite development and does not contact the API. If port 5174 is already in use, stop that process first.
-
-### Full-stack development
-
-Use an isolated development MongoDB database.
+From the repository root with MongoDB running locally, run:
 
 ```sh
-git clone https://github.com/Nstrange18/Smarttask.git
-cd Smarttask
-```
-
-Install and run the backend from the repository root:
-
-```sh
-cd server
-npm ci
+npm run setup
 npm run dev
 ```
 
-Create a local `server/.env` before starting the server, with `MONGO_URI` and a strong development-only `JWT_SECRET`. Configure `CLOUDINARY_URL` for an authorized development Cloudinary environment: the current backend initializes this integration during startup, so the variable must be present before launching the API. The API defaults to port 5000. Never commit credentials or use production data for local testing.
+Setup installs both locked dependency sets. Repeat it after dependency changes. The launcher creates an ignored `server/.env.local` once with a random JWT secret, port 5000 and the isolated development database `mongodb://127.0.0.1:27017/smarttask_dev`. It never overwrites this file. For a hosted development database, change MONGO_URI there and restart. Never use production credentials or commit secrets.
 
-In a separate terminal, start the frontend:
+Open http://127.0.0.1:5173/ and create a development account. The launcher starts the API first, binds both services to loopback and sets VITE_API_URL for the client. Vite picks up frontend changes. Restart the launcher after server or environment changes. Stop both services with Ctrl+C. Ports 5173 and 5000 must be available unless you change the API port in the local file.
 
-```sh
-cd client
-npm ci
-npm run dev
-```
+Photo hosting requires a development CLOUDINARY_URL. Without it you can still create accounts, edit names and emails, and manage tasks. Standard standalone API startup from server/ uses `npm start` and reads MONGO_URI, JWT_SECRET and optional CLOUDINARY_URL from its environment or `.env`. GET /api/health reports database readiness.
 
-Create `client/.env.local` before starting Vite with `VITE_API_URL=http://localhost:5000/api` to ensure requests use the development API. The server permits local frontend origins on ports 5173 and 5174 (localhost and 127.0.0.1). The public landing page is at `/`; authenticated workspace routes start at `/dashboard`. Always open the local URL printed by Vite.
+### Optional sample preview
+
+From client/ run `npm run dev:demo`. Open http://127.0.0.1:5174/ and select Open local demo. Sample data resets on reload. No database or live API is used.
+
+### History
+
+The [original release](https://github.com/Nstrange18/Smarttask/commit/64d7cce1776afc3c00bc33283a0e4ec9344684a6) remains in the history of main.
 
 ## Repository structure
 
@@ -93,7 +75,7 @@ Create `client/.env.local` before starting Vite with `VITE_API_URL=http://localh
 
 ## Validation and limitations
 
-SmartTask 2.0 development includes a dedicated regression suite and a shared, theme-aware interaction system. These changes are on development branches; the production demo may not reflect them.
+SmartTask 2.0 development includes a dedicated regression suite and a shared, theme-aware interaction system. Active development takes place on main.
 
 ```sh
 # From client/
@@ -110,7 +92,7 @@ npm ci
 npm test
 ```
 
-The frontend unit suite covers data normalization, filtering, sorting and literal search. The backend unit suite checks ownership-scoped task operations and input validation using a mocked model. Playwright scenarios use a mock API and isolated browser state; they do not use production accounts or databases. A real API/database integration run and production deployment remain separate verification steps.
+The frontend unit suite covers data normalization, filtering, sorting and literal search. The backend unit suite checks ownership-scoped task operations and input validation using a mocked model. Playwright scenarios use a mock API and isolated browser state; they do not use production accounts or databases. The browser suites do not verify production services.
 
 ### Shared UI and motion
 

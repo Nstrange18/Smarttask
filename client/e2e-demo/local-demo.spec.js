@@ -53,6 +53,8 @@ test("Overdue supports Undo for editing status and details, and confirmed deleti
   await page.goto("/");
   await page.getByRole("button", { name: "Open local demo", exact: true }).first().click();
   await page.getByRole("link", { name: "Overdue", exact: true }).click();
+  await page.waitForURL("**/dashboard/overdue");
+  await expect(page.getByRole("heading", { name: "Overdue", exact: true })).toBeVisible();
   const row = page.getByRole("article");
   const dialog = page.getByRole("dialog");
   const undo = page.getByRole("button", { name: "Undo", exact: true });
@@ -78,4 +80,32 @@ test("Overdue supports Undo for editing status and details, and confirmed deleti
   await expect(row).toContainText("Refresh screenshots");
   await expect(row).toContainText("Medium");
   await expect(row).toContainText("Status: Pending");
+});
+
+test("small screens give tasks dedicated action rows and expandable filters", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Open local demo", exact: true }).first().click();
+  await page.waitForURL("**/dashboard");
+  for (const [path, width] of [["/dashboard/overdue", 320], ["/dashboard/tasks", 375], ["/dashboard", 430]]) {
+    await page.setViewportSize({ width, height: 598 });
+    await page.goto(path);
+    const task = page.getByRole("article").first();
+    await expect(task).toBeVisible();
+    const filters = page.getByRole("button", { name: "Filters", exact: true });
+    await expect(filters).toHaveAttribute("aria-expanded", "false");
+    await filters.click();
+    await page.getByLabel("Priority", { exact: true }).selectOption("Medium");
+    await expect(page.getByRole("button", { name: "Filters (1)" })).toBeVisible();
+    await page.getByRole("button", { name: "Filters (1)" }).click();
+    await expect(page.getByLabel("Priority", { exact: true })).toBeHidden();
+    await expect(page.getByRole("heading", { name: "Update personal portfolio" })).toBeVisible();
+    const row = page.getByRole("article").filter({ hasText: "Update personal portfolio" });
+    const edit = row.getByRole("button", { name: "Edit Update personal portfolio" });
+    await expect(edit).toHaveCSS("height", "44px");
+    expect(await row.evaluate(el => {
+      const bounds = selector => el.querySelector(selector).getBoundingClientRect();
+      return bounds(".st-task-actions").top >= bounds(".st-task-meta").bottom &&
+        el.scrollWidth <= el.clientWidth && document.documentElement.scrollWidth <= innerWidth;
+    })).toBe(true);
+  }
 });

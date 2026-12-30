@@ -1,0 +1,8 @@
+{
+  "name": "smarttask-workspace",
+  "private": true,
+  "scripts": {
+    "setup": "npm ci --prefix server && npm ci --prefix client",
+    "dev": "node dev.mjs"
+  }
+}

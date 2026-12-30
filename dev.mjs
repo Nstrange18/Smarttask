@@ -1,0 +1,53 @@
+import { spawn } from "node:child_process";
+import { randomBytes } from "node:crypto";
+import { existsSync, writeFileSync, readFileSync } from "node:fs";
+import { parseEnv } from "node:util";
+
+if (!existsSync("client/node_modules/vite/bin/vite.js") || !existsSync("server/node_modules/express")) {
+  console.error("Run npm run setup once from the SmartTask repository root.");
+  process.exit(1);
+}
+
+// Keep local development separate from any deployment settings in server/.env.
+const path = "server/.env.local";
+if (!existsSync(path)) {
+  writeFileSync(path, [
+    "MONGO_URI=mongodb://127.0.0.1:27017/smarttask_dev",
+    "JWT_SECRET=" + randomBytes(48).toString("hex"),
+    "CLOUDINARY_URL=",
+    "PORT=5000", "",
+  ].join("\n"), { flag: "wx", mode: 0o600 });
+  console.log("Created server/.env.local for development. Start local MongoDB or configure a development MONGO_URI there.");
+}
+const settings = parseEnv(readFileSync(path, "utf8"));
+if (!settings.MONGO_URI || !settings.JWT_SECRET) {
+  console.error("Set MONGO_URI and JWT_SECRET in server/.env.local.");
+  process.exit(1);
+}
+const port = Number(settings.PORT || 5000);
+if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error("Invalid API port");
+const api = spawn(process.execPath, ["index.js"], {
+  cwd: "server", stdio: ["inherit", "inherit", "inherit", "ipc"],
+  env: { ...process.env, ...settings, PORT: String(port), CLOUDINARY_URL: settings.CLOUDINARY_URL || "",
+    DOTENV_CONFIG_PATH: ".env.local", SMARTTASK_LOCAL: "1", NODE_ENV: "development" },
+});
+let ui;
+let stopping = false;
+function stop(code) {
+  if (stopping) return;
+  stopping = true;
+  process.exitCode = code;
+  if (ui && ui.exitCode === null) ui.kill();
+  if (api.exitCode === null) api.kill();
+}
+api.once("message", message => {
+  if (message !== "ready" || stopping) return;
+  ui = spawn(process.execPath, ["node_modules/vite/bin/vite.js", "--host", "127.0.0.1", "--port", "5173", "--strictPort"], {
+    cwd: "client", stdio: "inherit",
+    env: { ...process.env, NODE_ENV: "development", VITE_API_URL: "http://127.0.0.1:" + port + "/api" },
+  });
+  ui.once("exit", code => stop(code ?? 1));
+});
+api.once("exit", code => stop(code ?? 1));
+process.on("SIGINT", () => stop(0));
+process.on("SIGTERM", () => stop(0));

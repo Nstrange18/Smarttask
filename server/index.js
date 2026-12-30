@@ -1,11 +1,11 @@
 import express from "express";
 import mongoose from "mongoose";
-import dotenv from "dotenv";
+import "dotenv/config";
 import cors from "cors";
 import taskRoutes from "./routes/tasksRoutes.js";
 import authRoutes from "./routes/authRoutes.js";
 
-dotenv.config();
+
 const app = express();
 
 // Middleware
@@ -22,15 +22,30 @@ app.use(express.json());
 app.use("/api/auth", authRoutes);
 app.use("/api/tasks", taskRoutes);
 
-// MongoDB Connection
-mongoose
-  .connect(process.env.MONGO_URI, {
-    useNewUrlParser: true,
-    useUnifiedTopology: true,
-  })
-  .then(() => console.log("[database] Connected to MongoDB"))
-  .catch((err) => console.error("[database] Connection failed:", err));
+app.get("/api/health", (req, res) => {
+  const ready = mongoose.connection.readyState === 1;
+  res.status(ready ? 200 : 503).json({ ready });
+});
 
-// Start Server
-const PORT = process.env.PORT || 5000;
-app.listen(PORT, () => console.log(`[server] Running on port ${PORT}`));
+const local = process.env.SMARTTASK_LOCAL === "1";
+if (!process.env.MONGO_URI || !process.env.JWT_SECRET) {
+  console.error("Set MONGO_URI and JWT_SECRET before starting SmartTask.");
+  process.exit(1);
+}
+try {
+  await mongoose.connect(process.env.MONGO_URI, local ? { serverSelectionTimeoutMS: 5000 } : {});
+} catch {
+  console.error(local
+    ? "MongoDB is unavailable. Start MongoDB or check MONGO_URI in server/.env.local, then run npm run dev again."
+    : "MongoDB connection failed. Check MONGO_URI and database access.");
+  process.exit(1);
+}
+const port = Number(process.env.PORT || 5000);
+const server = app.listen(port, local ? "127.0.0.1" : undefined, () => {
+  console.log(`[server] Database connected. API listening on port ${port}.`);
+  process.send?.("ready");
+});
+server.on("error", error => {
+  console.error("Could not start API:", error.code);
+  process.exit(1);
+});

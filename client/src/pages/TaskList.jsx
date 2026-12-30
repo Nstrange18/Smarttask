@@ -57,6 +57,7 @@ export default function TaskList({ initialCreateOpen = false, user, view = "over
   const [editingTask, setEditingTask] = useState(null);
   const [searchTerm, setSearchTerm] = useState("");
   const [filters, setFilters] = useState(defaults);
+  const [showFilters, setShowFilters] = useState(false);
   const [sortType, setSortType] = useState("");
   const [busyTask, setBusyTask] = useState(null);
   const actionLock = useRef(false);
@@ -116,6 +117,7 @@ export default function TaskList({ initialCreateOpen = false, user, view = "over
   }
   const greeting = time.getHours() < 12 ? "Good morning" : time.getHours() < 18 ? "Good afternoon" : "Good evening";
   const overview = view === "overview";
+  const filterCount = [filters.status, filters.priority, sortType].filter(Boolean).length;
   const hasFilters = Boolean(searchTerm || filters.status || filters.priority || filters.deadline || sortType);
 
   function closeForm() {
@@ -230,7 +232,7 @@ export default function TaskList({ initialCreateOpen = false, user, view = "over
 
   return (
     <div className="st-dashboard">
-      <div className="st-dashboard-heading">
+      <div className={overview ? "st-dashboard-heading" : "st-dashboard-heading st-list-heading"}>
         <div><p className="st-dashboard-date"><FiCalendar size={15} /> {time.toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" })}</p>
           <h1>{overdue ? "Overdue" : overview ? `${greeting}, ${firstName}.` : "My tasks"}</h1>
           <p className="st-muted">{overdue ? "Open tasks with a due date before today." : overview ? "Here’s what’s on your plate. Let’s make today productive." : "Organize, filter and manage everything on your list."}</p></div>
@@ -250,7 +252,11 @@ export default function TaskList({ initialCreateOpen = false, user, view = "over
         </div>}
         <div className="st-task-toolbar">
           <label className="st-search"><FiSearch size={19} aria-hidden="true" /><input placeholder="Search tasks…" aria-label="Search tasks" value={searchTerm} onChange={event => setSearchTerm(event.target.value)} /></label>
-          <div className={overdue ? "st-filters st-overdue-filters" : "st-filters"}>
+          <Button variant="secondary" className="st-filter-toggle" aria-controls="task-filters" aria-expanded={showFilters}
+            onClick={() => setShowFilters(open => !open)}>
+            <FiFilter aria-hidden="true" /> Filters{filterCount ? " (" + filterCount + ")" : ""}
+          </Button>
+          <div id="task-filters" className={`st-filters ${overdue ? "st-overdue-filters" : ""} ${showFilters ? "is-open" : ""}`}>
             {!overdue && <label className="st-filter"><span>Status</span><select aria-label="Status" value={filters.deadline ? "Pending" : filters.status} onChange={event => setFilters({ ...filters, status: event.target.value, deadline: "" })}><option value="">All statuses</option><option value="Pending">Pending</option><option value="Completed">Completed</option></select></label>}
             <label className="st-filter"><span>Priority</span><select aria-label="Priority" value={filters.priority} onChange={event => handleFilter("priority", event.target.value)}><option value="">All priorities</option><option>High</option><option>Medium</option><option>Low</option></select></label>
             <label className="st-filter"><span>Sort</span><select aria-label="Sort" value={sortType} onChange={event => setSortType(event.target.value)}><option value="">Default</option><option value="dateAsc">Earliest due</option><option value="dateDesc">Latest due</option><option value="priority">Priority</option></select></label>
@@ -277,10 +283,10 @@ export default function TaskList({ initialCreateOpen = false, user, view = "over
                         {busy ? <span className="st-spinner" /> : complete ? <Motion.span initial={reduced ? false : { scale: .5 }} animate={{ scale: 1 }} transition={motionSettings.spring}><FiCheck size={19} strokeWidth={3} /></Motion.span> : <span className="st-check-hint"><FiCheck size={16} /></span>}
                       </Button>
                       <div className="st-task-title"><h3>{highlightText(task.title)}</h3>{task.description && <p>{highlightText(task.description)}</p>}</div>
-                      <div className="st-task-meta"><span className={`st-task-date st-date-${group}`}><FiCalendar size={14} /> {group === "today" ? "Due today" : displayDueDate(task.dueDate)}</span>{group === "overdue" && <strong className="st-late">Overdue</strong>}<span className={`st-priority st-priority-${priority.toLowerCase()}`}><span />{priority}</span><span className={`st-task-status ${complete ? "is-done" : ""}`}>Status: {task.status}</span></div>
+                      <div className="st-task-meta"><span className={`st-task-date st-date-${group}`}><FiCalendar size={14} /> {group === "today" ? "Due today" : displayDueDate(task.dueDate)}</span>{!overdue && group === "overdue" && <strong className="st-late">Overdue</strong>}<span className={`st-priority st-priority-${priority.toLowerCase()}`}><span />{priority}</span><span className={`st-task-status ${complete ? "is-done" : ""}`}>Status: {task.status}</span></div>
                       <div className="st-task-actions">
-                        <Button variant="ghost" className="st-icon-button" aria-label={`Edit ${task.title}`} title="Edit task" disabled={busyTask !== null} onClick={() => handleEdit(task)}><FiEdit2 size={16} aria-hidden="true" /></Button>
-                        <Button variant="ghost" className="st-icon-button st-danger-action" aria-label={`Delete ${task.title}`} title="Delete task" disabled={busyTask !== null} onClick={() => { clearUndo(); setDeleteTask(task); }}><FiTrash2 size={16} aria-hidden="true" /></Button>
+                        <Button variant="ghost" className="st-icon-button" aria-label={`Edit ${task.title}`} title="Edit task" disabled={busyTask !== null} onClick={() => handleEdit(task)}><FiEdit2 size={16} aria-hidden="true" /><span>Edit</span></Button>
+                        <Button variant="ghost" className="st-icon-button st-danger-action" aria-label={`Delete ${task.title}`} title="Delete task" disabled={busyTask !== null} onClick={() => { clearUndo(); setDeleteTask(task); }}><FiTrash2 size={16} aria-hidden="true" /><span>Delete</span></Button>
                       </div>
                     </Motion.article>
                   );

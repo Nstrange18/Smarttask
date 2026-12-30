@@ -2,7 +2,7 @@ import express from "express";
 import jwt from "jsonwebtoken";
 import User from "../models/User.js";
 import { protect } from "../middleware/authMiddleware.js";
-import upload from "../middleware/upload.js";
+import uploadProfile from "../middleware/upload.js";
 import bcrypt from "bcryptjs";
 import Task from "../models/Tasks.js";
 
@@ -85,11 +85,9 @@ router.post("/login", async (req, res) => {
 router.put(
   "/profile",
   protect,
-  upload.single("profilePhoto"),
+  uploadProfile,
   async (req, res) => {
     try {
-      console.log("BODY:", req.body);
-      console.log("FILE:", req.file);
 
       const updateData = {
         name: req.body.name,
