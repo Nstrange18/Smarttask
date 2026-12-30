@@ -17,15 +17,32 @@ if (!existsSync(path)) {
     "CLOUDINARY_URL=",
     "PORT=5000", "",
   ].join("\n"), { flag: "wx", mode: 0o600 });
-  console.log("Created server/.env.local for development. Start local MongoDB or configure a development MONGO_URI there.");
+  console.log("Created server/.env.local for development.");
 }
 const settings = parseEnv(readFileSync(path, "utf8"));
-if (!settings.MONGO_URI || !settings.JWT_SECRET) {
+const localDB = process.argv.includes("--local-db");
+if ((!localDB && !settings.MONGO_URI) || !settings.JWT_SECRET) {
   console.error("Set MONGO_URI and JWT_SECRET in server/.env.local.");
   process.exit(1);
 }
 const port = Number(settings.PORT || 5000);
 if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error("Invalid API port");
+let database;
+if (localDB) {
+  if (!existsSync("server/node_modules/mongodb-memory-server-core")) {
+    console.error("Run npm run setup to install local database support.");
+    process.exit(1);
+  }
+  const { startLocalDatabase } = await import("./server/local-database.mjs");
+  try {
+    database = await startLocalDatabase();
+    settings.MONGO_URI = database.getUri("smarttask_dev");
+  } catch (error) {
+    console.error("Could not start local MongoDB. Check the download connection, available disk space and other running SmartTask sessions.");
+    console.error(error.message);
+    process.exit(1);
+  }
+}
 const api = spawn(process.execPath, ["index.js"], {
   cwd: "server", stdio: ["inherit", "inherit", "inherit", "ipc"],
   env: { ...process.env, ...settings, PORT: String(port), CLOUDINARY_URL: settings.CLOUDINARY_URL || "",
@@ -33,12 +50,13 @@ const api = spawn(process.execPath, ["index.js"], {
 });
 let ui;
 let stopping = false;
-function stop(code) {
+async function stop(code) {
   if (stopping) return;
   stopping = true;
   process.exitCode = code;
   if (ui && ui.exitCode === null) ui.kill();
   if (api.exitCode === null) api.kill();
+  if (database) await database.stop({ doCleanup: false });
 }
 api.once("message", message => {
   if (message !== "ready" || stopping) return;

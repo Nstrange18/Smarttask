@@ -44,7 +44,16 @@ Use a Node.js version compatible with Vite 7 (Node 22.12+ within the 22.x line i
 
 ### Full-stack development on main
 
-From the repository root with MongoDB running locally, run:
+From the repository root, start the full app with its own persistent development database:
+
+```sh
+npm run setup
+npm run dev:local
+```
+
+The first launch downloads a MongoDB binary and requires internet access. The launcher uses a loopback-only MongoDB process and stores data in the ignored `server/.smarttask-data/` directory. Keep that directory to preserve local accounts and tasks between runs. This option uses a separate database even if MONGO_URI is configured. It does not copy existing accounts. Use it on a trusted development machine. Stop with Ctrl+C.
+
+If you already have a running MongoDB service or a development Atlas database, use the configured connection instead:
 
 ```sh
 npm run setup

@@ -22,5 +22,8 @@
     "mongoose": "^8.19.3",
     "multer": "^2.0.2",
     "multer-storage-cloudinary": "^4.0.0"
+  },
+  "devDependencies": {
+    "mongodb-memory-server-core": "10.4.3"
   }
 }

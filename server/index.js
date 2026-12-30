@@ -36,7 +36,7 @@ try {
   await mongoose.connect(process.env.MONGO_URI, local ? { serverSelectionTimeoutMS: 5000 } : {});
 } catch {
   console.error(local
-    ? "MongoDB is unavailable. Start MongoDB or check MONGO_URI in server/.env.local, then run npm run dev again."
+    ? "MongoDB is unavailable. Run npm run dev:local for a separate local database, or check MONGO_URI in server/.env.local."
     : "MongoDB connection failed. Check MONGO_URI and database access.");
   process.exit(1);
 }
