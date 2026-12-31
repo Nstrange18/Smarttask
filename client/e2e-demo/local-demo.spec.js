@@ -33,6 +33,23 @@ test("demo subtasks and repeats match the full task flow", async ({ page }) => {
   await expect(rows.getByRole("checkbox", { name: "Complete Choose three priorities" })).toBeChecked();
 });
 
+test("Today groups urgent tasks and supports completion, Undo and mobile layout", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Open local demo", exact: true }).first().click();
+  await page.getByRole("link", { name: "Today", exact: true }).click();
+  await expect(page).toHaveURL(/\/dashboard\/today$/);
+  await expect(page.getByRole("heading", { name: "Today", exact: true })).toBeVisible();
+  await expect(page.locator(".st-focus-group")).toHaveText(["Past due1", "Due today1"]);
+  await expect(page.getByRole("article")).toHaveCount(2);
+  const overdue = page.getByRole("article").filter({ hasText: "Update personal portfolio" });
+  await overdue.getByRole("button", { name: "Mark Complete" }).click();
+  await expect(overdue).toHaveCount(0);
+  await page.getByRole("button", { name: "Undo" }).click();
+  await expect(overdue).toHaveCount(1);
+  await page.setViewportSize({ width: 320, height: 650 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+});
+
 test("profile photo preview, discard, save and Overdue navigation", async ({ page }) => {
   await page.goto("/");
   await page.getByRole("button", { name: "Open local demo", exact: true }).first().click();

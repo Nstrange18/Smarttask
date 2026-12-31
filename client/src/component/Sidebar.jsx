@@ -1,12 +1,13 @@
 import { createElement } from "react";
 import { NavLink, Link, useNavigate } from "react-router-dom";
-import { FiClock, FiGrid, FiCheckSquare, FiUser, FiSettings, FiLogOut, FiArrowUpRight, FiChevronsLeft, FiChevronsRight } from "react-icons/fi";
+import { FiClock, FiSun, FiGrid, FiCheckSquare, FiUser, FiSettings, FiLogOut, FiArrowUpRight, FiChevronsLeft, FiChevronsRight } from "react-icons/fi";
 import { motion as Motion } from "motion/react";
 import Button from "../components/ui/button.jsx";
 import Brand from "../components/ui/brand.jsx";
 
 const navigation = [
   { name: "Overview", to: "/dashboard", icon: FiGrid, end: true },
+  { name: "Today", to: "/dashboard/today", icon: FiSun },
   { name: "My tasks", to: "/dashboard/tasks", icon: FiCheckSquare },
   { name: "Overdue", to: "/dashboard/overdue", icon: FiClock },
   { name: "Profile", to: "/dashboard/profile", icon: FiUser },

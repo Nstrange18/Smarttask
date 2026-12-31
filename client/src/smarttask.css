@@ -195,6 +195,20 @@ html.dark .st-tone-amber { background: #493b28; color: #f8d092; }
 .st-progress-caption strong { color: var(--st-accent-text); font-variant-numeric: tabular-nums; }
 .st-progress-track { height: 9px; background: var(--st-soft); border-radius: 999px; overflow: hidden; }
 .st-progress-track > div { background: linear-gradient(90deg,#6656d7,#a08bf3); height: 100%; border-radius: inherit; }
+.st-focus-summary { display:flex; align-items:center; gap:16px; padding:20px 22px; margin-bottom:22px; background:linear-gradient(115deg,var(--st-surface),var(--st-soft)); border:1px solid var(--st-border); border-radius:17px; }
+.st-focus-icon { display:grid; place-items:center; width:48px; height:48px; flex:0 0 48px; border-radius:15px; background:var(--st-primary); color:#fff; }
+html.dark .st-focus-icon { color:#10102a; }
+.st-focus-copy { display:grid; gap:3px; min-width:0; }
+.st-focus-copy strong { font-size:17px; letter-spacing:-.035em; }
+.st-focus-copy > span { color:var(--st-muted); font-size:12px; line-height:1.5; }
+.st-focus-counts { display:flex; gap:8px; margin-left:auto; flex-shrink:0; }
+.st-focus-counts > span { display:grid; gap:3px; min-width:84px; padding:9px 12px; background:var(--st-surface); border:1px solid var(--st-border); border-radius:11px; color:var(--st-muted); font-size:11px; font-weight:700; }
+.st-focus-counts strong { color:var(--st-text); font-size:21px; line-height:1; font-variant-numeric:tabular-nums; }
+.st-focus-group { display:flex; align-items:center; justify-content:space-between; padding:12px 1px 5px; color:var(--st-accent-text); font-size:12px; font-weight:800; }
+.st-focus-group:not(:first-child) { border-top:1px solid var(--st-border); margin-top:3px; }
+.st-focus-group > span { display:inline-flex; align-items:center; gap:7px; }
+.st-focus-group-overdue { color:var(--st-error); }
+.st-focus-group strong { padding:2px 7px; border-radius:7px; background:var(--st-soft); font-variant-numeric:tabular-nums; }
 .st-task-panel { border: 1px solid var(--st-border); border-radius: 17px; background: var(--st-surface); overflow: hidden; }
 .st-task-panel-header { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 21px 22px 17px; }
 .st-task-panel-header h2 { display: flex; gap: 8px; align-items: center; font-size: 21px; font-weight: 820; letter-spacing: -.045em; }
@@ -394,6 +408,11 @@ html.dark .st-task-status.is-done { color: #9ee2b9; }
 @media(max-width:680px) {
   .st-deadlines { margin:0 12px 12px; gap:2px; }
   .st-deadlines button { font-size:11px; padding:9px 7px; }
+  .st-focus-summary { flex-wrap:wrap; gap:11px; padding:15px; }
+  .st-focus-icon { width:39px; height:39px; flex-basis:39px; border-radius:12px; }
+  .st-focus-copy { flex:1 1 calc(100% - 52px); }
+  .st-focus-counts { width:100%; margin-left:0; }
+  .st-focus-counts > span { flex:1; min-width:0; }
 }
 
 .st-sidebar-inner { overflow-y:auto; }

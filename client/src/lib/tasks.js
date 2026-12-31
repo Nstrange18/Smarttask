@@ -38,6 +38,12 @@ export function filterTasks(tasks, searchTerm = "", filters = {}, sortType = "",
   });
 }
 
+export function focusTasks(tasks, searchTerm = "", filters = {}, sortType = "", now = new Date()) {
+  return ["overdue", "today"].flatMap(group => filterTasks(
+    tasks.filter(task => deadlineGroup(task, now) === group), searchTerm, filters, sortType || "dateAsc", now
+  ));
+}
+
 // Match literal user input, not an executable regular expression.
 export function highlightParts(value, query) {
   const source = text(value);

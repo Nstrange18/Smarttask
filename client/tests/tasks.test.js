@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { filterTasks, highlightParts, initialTaskForm, taskPayload, upsertTask, taskError, displayDueDate } from "../src/lib/tasks.js";
+import { filterTasks, focusTasks, highlightParts, initialTaskForm, taskPayload, upsertTask, taskError, displayDueDate } from "../src/lib/tasks.js";
 
 const tasks = [
   { _id: "a", title: "Plan [work]", description: null, status: "Pending", priority: "Low", dueDate: null },
@@ -66,4 +66,17 @@ test("deadline groups use local calendar days and ignore completed work", () => 
     assert.deepEqual(filterTasks(rows, "", { deadline }, "", now).map(t => t._id), expected);
   }
   assert.deepEqual(filterTasks(rows, "review", { deadline: "overdue", priority: "Low" }, "", now), []);
+});
+
+test("Today focuses on open past-due and due-today work in separate groups", () => {
+  const now = new Date(2026, 11, 30, 15, 0);
+  const rows = [
+    { _id: "today", title: "Today", status: "Pending", priority: "High", dueDate: "2026-12-30" },
+    { _id: "past-low", title: "Past low", status: "Pending", priority: "Low", dueDate: "2026-12-29" },
+    { _id: "past-high", title: "Past high", status: "Pending", priority: "High", dueDate: "2026-12-28" },
+    { _id: "tomorrow", title: "Tomorrow", status: "Pending", dueDate: "2026-12-31" },
+    { _id: "done", title: "Done", status: "Completed", dueDate: "2026-12-29" },
+  ];
+  assert.deepEqual(focusTasks(rows, "", {}, "priority", now).map(row => row._id), ["past-high", "past-low", "today"]);
+  assert.deepEqual(focusTasks(rows, "Past", { priority: "Low" }, "", now).map(row => row._id), ["past-low"]);
 });
