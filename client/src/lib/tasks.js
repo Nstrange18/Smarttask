@@ -2,12 +2,23 @@ const text = value => typeof value === "string" ? value : "";
 export const taskStatuses = ["Pending", "In Progress", "Completed"];
 const priorities = { High: 3, Medium: 2, Low: 1 };
 
+// The local calendar day as "YYYY-MM-DD".
+export function dateKey(date) {
+  return [date.getFullYear(), String(date.getMonth() + 1).padStart(2, "0"), String(date.getDate()).padStart(2, "0")].join("-");
+}
+
+// The day a task is due, or "" when it has no usable date.
+export function taskDay(task) {
+  const date = text(task?.dueDate).slice(0, 10);
+  return /^\d{4}-\d{2}-\d{2}$/.test(date) && Number.isFinite(Date.parse(date))
+    && new Date(date).toISOString().slice(0, 10) === date ? date : "";
+}
+
 export function deadlineGroup(task, now = new Date()) {
   if (task.status === "Completed") return "";
-  const date = text(task.dueDate).slice(0, 10);
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !Number.isFinite(Date.parse(date))
-      || new Date(date).toISOString().slice(0, 10) !== date) return "undated";
-  const today = [now.getFullYear(), String(now.getMonth() + 1).padStart(2, "0"), String(now.getDate()).padStart(2, "0")].join("-");
+  const date = taskDay(task);
+  if (!date) return "undated";
+  const today = dateKey(now);
   return date < today ? "overdue" : date === today ? "today" : "upcoming";
 }
 
