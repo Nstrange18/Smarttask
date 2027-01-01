@@ -328,3 +328,17 @@ test("a rejected Undo keeps the persisted status and reports the error", async (
   await expect(row).toContainText("Status: Completed");
   expect(api.mutations()).toBe(2);
 });
+
+test("a board move that cannot be saved returns the card to its column", async ({ page }) => {
+  const api = await setup(page);
+  await page.goto("/dashboard/board");
+  const pending = page.getByRole("region", { name: "Pending", exact: true });
+  await expect(pending.getByRole("article")).toHaveCount(2);
+  api.failMutation(true);
+  await page.getByLabel("Status of Second task").selectOption("Completed");
+  await expect(page.getByText("Save unavailable", { exact: true })).toBeVisible();
+  await expect(pending.getByRole("heading", { name: "Second task" })).toBeVisible();
+  api.failMutation(false);
+  await page.getByLabel("Status of Second task").selectOption("In Progress");
+  await expect(page.getByRole("region", { name: "In progress", exact: true }).getByRole("heading", { name: "Second task" })).toBeVisible();
+});

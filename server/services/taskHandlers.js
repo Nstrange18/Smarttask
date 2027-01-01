@@ -1,5 +1,5 @@
 const priorities = new Set(["Low", "Medium", "High"]);
-const statuses = new Set(["Pending", "Completed"]);
+const statuses = new Set(["Pending", "In Progress", "Completed"]);
 const objectId = /^[a-f\d]{24}$/i;
 
 export function taskInput(body, { partial = false } = {}) {
@@ -127,7 +127,7 @@ export function createTaskHandlers(Task) {
           { new: true, runValidators: true }
         );
         if (!task) return missing(res);
-        if (input.status === "Pending" && req.body.undoCompletion === true) {
+        if (input.status && input.status !== "Completed" && req.body.undoCompletion === true) {
           // Remove only a generated occurrence that has not been edited in another tab.
           await Task.deleteOne({ user: req.user.id, recurrenceSource: task._id, status: "Pending",
             $expr: { $eq: ["$createdAt", "$updatedAt"] } });

@@ -112,7 +112,7 @@ export default function TaskForm({ onClose, onSaved, editingTask }) {
             <label className="block space-y-1 text-sm">
               <span>Status</span>
               <select name="status" value={formData.status} onChange={handleChange} className={inputClass}>
-                <option>Pending</option><option>Completed</option>
+                <option>Pending</option><option value="In Progress">In progress</option><option>Completed</option>
               </select>
             </label>
             <label className="block space-y-1 text-sm">

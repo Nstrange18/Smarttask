@@ -40,6 +40,7 @@ export default function App() {
                 <Route index element={<TaskList key="overview" user={user} />} />
                 <Route path="tasks" element={<TaskList key="tasks" user={user} view="tasks" />} />
                 <Route path="today" element={<TaskList key="today" user={user} view="today" />} />
+                <Route path="board" element={<TaskList key="board" user={user} view="board" />} />
                 <Route path="overdue" element={<TaskList key="overdue" user={user} view="overdue" />} />
                 <Route path="tasks/new" element={<TaskList key="new" user={user} view="tasks" initialCreateOpen />} />
                 <Route path="profile" element={<Profile user={user || {}} setUser={setUser} />} />

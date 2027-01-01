@@ -11,6 +11,7 @@ SmartTask is a full-stack task management application built by Allen Nwuba to he
 - Create, list, update and delete tasks through an authenticated API.
 - Organize day-to-day work through a focused dashboard.
 - Check subtasks directly in the list. Set daily, weekly or monthly repeat rules; completing a task schedules its next occurrence with unchecked subtasks.
+- Kanban board with Pending, In progress and Completed columns. Drag cards by mouse, touch (press and hold) or keyboard, or use the status menu on each card. Every move can be undone.
 - Today view groups open past-due and due-today tasks into a focused list with the same completion and Undo controls.
 
 ## Screenshots (original release)

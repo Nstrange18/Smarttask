@@ -1,4 +1,5 @@
 const text = value => typeof value === "string" ? value : "";
+export const taskStatuses = ["Pending", "In Progress", "Completed"];
 const priorities = { High: 3, Medium: 2, Low: 1 };
 
 export function deadlineGroup(task, now = new Date()) {
@@ -38,6 +39,13 @@ export function filterTasks(tasks, searchTerm = "", filters = {}, sortType = "",
   });
 }
 
+// Unknown or missing statuses stay visible in the first column.
+export function boardColumns(tasks) {
+  const columns = taskStatuses.map(status => ({ status, tasks: [] }));
+  for (const task of tasks) columns[Math.max(0, taskStatuses.indexOf(task.status))].tasks.push(task);
+  return columns;
+}
+
 export function focusTasks(tasks, searchTerm = "", filters = {}, sortType = "", now = new Date()) {
   return ["overdue", "today"].flatMap(group => filterTasks(
     tasks.filter(task => deadlineGroup(task, now) === group), searchTerm, filters, sortType || "dateAsc", now
@@ -59,7 +67,7 @@ export function initialTaskForm(task) {
     title: text(task?.title),
     description: text(task?.description),
     dueDate: text(task?.dueDate).slice(0, 10),
-    status: task?.status === "Completed" ? "Completed" : "Pending",
+    status: taskStatuses.includes(task?.status) ? task.status : "Pending",
     priority: Object.hasOwn(priorities, task?.priority) ? task.priority : "Medium",
     repeat: ["daily", "weekly", "monthly"].includes(task?.repeat) ? task.repeat : "none",
     category: text(task?.category),
@@ -86,6 +94,10 @@ export function taskError(error, fallback) {
   return typeof message === "string" && message.trim() ? message : fallback;
 }
 
+export function statusLabel(status) {
+  return status === "In Progress" ? "In progress" : status;
+}
+
 export function displayDueDate(value) {
   if (!value) return "No date";
   const date = new Date(value);
@@ -98,8 +110,9 @@ export function taskStats(tasks, now = new Date()) {
   const total = tasks.length;
   const completed = tasks.filter(task => task.status === "Completed").length;
   const pending = total - completed;
+  const inProgress = tasks.filter(task => task.status === "In Progress").length;
   const groups = tasks.map(task => deadlineGroup(task, now));
   const dueToday = groups.filter(group => group === "today").length;
   const overdue = groups.filter(group => group === "overdue").length;
-  return { total, completed, pending, dueToday, overdue, percent: total ? Math.round(completed / total * 100) : 0 };
+  return { total, completed, pending, inProgress, dueToday, overdue, percent: total ? Math.round(completed / total * 100) : 0 };
 }
