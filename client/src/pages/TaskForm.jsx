@@ -4,8 +4,8 @@ import Button from "../components/ui/button.jsx";
 import useTheme from "../hooks/useTheme.js";
 import { initialTaskForm, taskError, taskPayload } from "../lib/tasks.js";
 
-export default function TaskForm({ onClose, onSaved, editingTask }) {
-  const [formData, setFormData] = useState(() => initialTaskForm(editingTask));
+export default function TaskForm({ onClose, onSaved, editingTask, dueDate = "" }) {
+  const [formData, setFormData] = useState(() => initialTaskForm(editingTask || { dueDate }));
   const [tagDraft, setTagDraft] = useState(() => (editingTask?.tags || []).join(", "));
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState("");

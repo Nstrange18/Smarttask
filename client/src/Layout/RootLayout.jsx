@@ -15,7 +15,8 @@ export default function RootLayout({ user, onSignOut }) {
   const overdue = location.pathname === "/dashboard/overdue";
   const today = location.pathname === "/dashboard/today";
   const board = location.pathname === "/dashboard/board";
-  const isTaskScreen = today || board || overdue || location.pathname === "/dashboard" || location.pathname.startsWith("/dashboard/tasks");
+  const calendar = location.pathname === "/dashboard/calendar";
+  const isTaskScreen = today || board || calendar || overdue || location.pathname === "/dashboard" || location.pathname.startsWith("/dashboard/tasks");
   const initials = (user?.name || "User").trim().split(/\s+/).slice(0, 2).map(word => word[0]?.toUpperCase()).join("");
 
   useEffect(() => { localStorage.setItem("smarttask-sidebar", compact ? "compact" : "expanded"); }, [compact]);
@@ -50,7 +51,7 @@ export default function RootLayout({ user, onSignOut }) {
           <div className="st-workspace-header-left">
             <Button ref={menuButton} variant="ghost" className="st-mobile-menu st-icon-button" aria-label="Open menu" aria-expanded={mobileOpen} onClick={() => setMobileOpen(true)}><FiMenu size={22} /></Button>
             <span className="st-mobile-brand"><Brand to="/dashboard" /></span>
-            <span className="st-desktop-crumb">Workspace <span>/</span> {today ? "Today" : board ? "Board" : overdue ? "Overdue" : isTaskScreen ? (location.pathname === "/dashboard" ? "Overview" : "My tasks") : location.pathname.endsWith("profile") ? "Profile" : "Settings"}</span>
+            <span className="st-desktop-crumb">Workspace <span>/</span> {today ? "Today" : board ? "Board" : calendar ? "Calendar" : overdue ? "Overdue" : isTaskScreen ? (location.pathname === "/dashboard" ? "Overview" : "My tasks") : location.pathname.endsWith("profile") ? "Profile" : "Settings"}</span>
           </div>
           <div className="st-workspace-header-actions">
             {!isTaskScreen && <Link className="st-button st-button-primary st-header-new" to="/dashboard/tasks/new"><FiPlus size={16} /> <span>New task</span></Link>}

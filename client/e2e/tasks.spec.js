@@ -342,3 +342,24 @@ test("a board move that cannot be saved returns the card to its column", async (
   await page.getByLabel("Status of Second task").selectOption("In Progress");
   await expect(page.getByRole("region", { name: "In progress", exact: true }).getByRole("heading", { name: "Second task" })).toBeVisible();
 });
+
+test("the calendar keeps the due day in any time zone and returns a task whose move cannot be saved", async ({ browser }) => {
+  const context = await browser.newContext({ timezoneId: "America/Los_Angeles" });
+  const page = await context.newPage();
+  await page.clock.setFixedTime(new Date("2026-12-30T20:00:00Z"));
+  const api = await setup(page);
+  await page.goto("/dashboard/calendar");
+  const day = date => page.getByRole("gridcell").filter({ has: page.locator(`#calendar-day-${date}`) });
+  const chip = day("2026-12-31").getByRole("button", { name: "Plan [work]" });
+  await expect(chip).toBeVisible();
+  api.failMutation(true);
+  await chip.hover();
+  await page.mouse.down();
+  const box = await day("2026-12-16").boundingBox();
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2, { steps: 8 });
+  await page.mouse.up();
+  await expect(page.getByText("Save unavailable", { exact: true })).toBeVisible();
+  await expect(chip).toBeVisible();
+  expect(api.mutations()).toBe(1);
+  await context.close();
+});
