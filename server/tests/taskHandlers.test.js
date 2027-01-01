@@ -143,3 +143,16 @@ test("undoing completion removes only an untouched generated task", async () => 
   assert.equal(res.code, 200);
   assert.equal(removed, true);
 });
+
+test("In Progress is a valid status and undoing back to it removes the generated task", async () => {
+  assert.deepEqual(taskInput({ status: "In Progress" }, { partial: true }), { status: "In Progress" });
+  let removals = 0;
+  const handlers = createTaskHandlers({
+    findOneAndUpdate: async () => ({ _id: id, repeat: "weekly", status: "In Progress" }),
+    deleteOne: async () => { removals++; },
+  });
+  await handlers.update(request({ status: "In Progress" }), response());
+  assert.equal(removals, 0);
+  await handlers.update(request({ status: "In Progress", undoCompletion: true }), response());
+  assert.equal(removals, 1);
+});

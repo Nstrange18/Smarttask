@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { filterTasks, focusTasks, highlightParts, initialTaskForm, taskPayload, upsertTask, taskError, displayDueDate } from "../src/lib/tasks.js";
+import { filterTasks, focusTasks, highlightParts, initialTaskForm, taskPayload, upsertTask, taskError, displayDueDate, boardColumns, taskStats } from "../src/lib/tasks.js";
 
 const tasks = [
   { _id: "a", title: "Plan [work]", description: null, status: "Pending", priority: "Low", dueDate: null },
@@ -53,7 +53,7 @@ test("overview statistics use real tasks and pending-only date counts", async ()
     { status: "Completed", dueDate: "2026-12-29" },
     { status: "Pending", dueDate: null },
   ];
-  assert.deepEqual(taskStats(rows, new Date(2026, 11, 29)), { total: 4, completed: 1, pending: 3, dueToday: 1, overdue: 1, percent: 25 });
+  assert.deepEqual(taskStats(rows, new Date(2026, 11, 29)), { total: 4, completed: 1, pending: 3, inProgress: 0, dueToday: 1, overdue: 1, percent: 25 });
   assert.equal(taskStats([]).percent, 0);
 });
 
@@ -79,4 +79,21 @@ test("Today focuses on open past-due and due-today work in separate groups", () 
   ];
   assert.deepEqual(focusTasks(rows, "", {}, "priority", now).map(row => row._id), ["past-high", "past-low", "today"]);
   assert.deepEqual(focusTasks(rows, "Past", { priority: "Low" }, "", now).map(row => row._id), ["past-low"]);
+});
+
+test("board columns keep task order and never hide a task with an unknown status", () => {
+  const rows = [{ _id: "1", status: "Completed" }, { _id: "2", status: "In Progress" }, { _id: "3" }, { _id: "4", status: "Pending" }, { _id: "5", status: "In Progress" }];
+  assert.deepEqual(boardColumns(rows).map(column => [column.status, column.tasks.map(task => task._id)]), [
+    ["Pending", ["3", "4"]], ["In Progress", ["2", "5"]], ["Completed", ["1"]],
+  ]);
+  assert.equal(boardColumns([]).length, 3);
+});
+
+test("in-progress work stays open and survives editing", () => {
+  const now = new Date(2026, 11, 30);
+  const task = { _id: "a", title: "Build", status: "In Progress", dueDate: "2026-12-29" };
+  assert.equal(initialTaskForm(task).status, "In Progress");
+  assert.deepEqual(focusTasks([task], "", {}, "", now), [task]);
+  const stats = taskStats([task], now);
+  assert.deepEqual([stats.pending, stats.inProgress, stats.overdue], [1, 1, 1]);
 });

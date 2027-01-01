@@ -1,6 +1,7 @@
 import { createElement, Fragment, useState, useEffect, useRef } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { FiEdit2, FiTrash2, FiPlus, FiCheck, FiCheckCircle, FiClock, FiCalendar, FiSun, FiLayers, FiSearch, FiFilter, FiArrowRight, FiInbox, FiAlertCircle, FiTrendingUp } from "react-icons/fi";
+import TaskBoard from "../component/TaskBoard.jsx";
 import TaskForm from "./TaskForm.jsx";
 import api from "../api/axios.js";
 import { toast } from "sonner";
@@ -8,7 +9,7 @@ import { AnimatePresence, motion as Motion, useReducedMotion } from "motion/reac
 import Button from "../components/ui/button.jsx";
 import ConfirmDialog from "../components/ui/alert-dialog.jsx";
 import { cardVariants, motionSettings } from "../lib/motion.js";
-import { initialTaskForm, deadlineGroup, displayDueDate, filterTasks, focusTasks, highlightParts, taskError, upsertTask, taskStats } from "../lib/tasks.js";
+import { initialTaskForm, deadlineGroup, displayDueDate, statusLabel, filterTasks, focusTasks, highlightParts, taskError, upsertTask, taskStats } from "../lib/tasks.js";
 
 const deadlines = [["", "All dates"], ["overdue", "Overdue"], ["today", "Today"], ["upcoming", "Upcoming"], ["undated", "No date"]];
 const defaults = { status: "", priority: "", deadline: "" };
@@ -20,7 +21,7 @@ function Overview({ tasks, loading, loadError, now }) {
   const cards = [
     { label: "Total tasks", value: stats.total, hint: "All your tasks", icon: FiLayers, color: "violet" },
     { label: "Completed", value: stats.completed, hint: "Checked off", icon: FiCheckCircle, color: "green" },
-    { label: "Pending", value: stats.pending, hint: "Still to do", icon: FiClock, color: "blue" },
+    { label: "Pending", value: stats.pending, hint: ready && stats.inProgress ? `${stats.inProgress} in progress` : "Still to do", icon: FiClock, color: "blue" },
     { label: "Due today", value: stats.dueToday, hint: ready && stats.overdue ? `${stats.overdue} overdue` : "Pending tasks due today", icon: FiCalendar, color: "amber" },
   ];
   return (
@@ -113,6 +114,7 @@ export default function TaskList({ initialCreateOpen = false, user, view = "over
 
   const overdue = view === "overdue";
   const today = view === "today";
+  const board = view === "board";
   const processedTasks = today ? focusTasks(tasks, searchTerm, filters, sortType, time)
     : filterTasks(tasks, searchTerm, overdue ? { ...filters, deadline: "overdue" } : filters, sortType, time);
   const focusOverdue = tasks.filter(task => deadlineGroup(task, time) === "overdue").length;
@@ -143,20 +145,20 @@ export default function TaskList({ initialCreateOpen = false, user, view = "over
     setEditingTask(null);
     setIsModalOpen(true);
   }
-  function offerUndo(message, title, previous, patch) {
+  function offerUndo(message, title, previous, patch, undoCompletion = false) {
     if (!active.current) return;
     clearUndo();
     const notice = toast.success(message, {
       description: title,
       duration: 6000,
       action: { label: "Undo", onClick: () => {
-        if (active.current && undo.current === notice) restore(previous, patch);
+        if (active.current && undo.current === notice) restore(previous, patch, undoCompletion);
       } },
     });
     undo.current = notice;
   }
 
-  async function restore(previous, patch) {
+  async function restore(previous, patch, undoCompletion) {
     if (actionLock.current) return;
     clearUndo();
     setCelebration(null);
@@ -165,7 +167,7 @@ export default function TaskList({ initialCreateOpen = false, user, view = "over
     try {
       // A hard-deleted task gets a fresh server ID. Never submit ownership or IDs.
       const { data } = patch
-        ? await api.put(`/tasks/${previous._id}`, patch.status === "Pending" ? { ...patch, undoCompletion: true } : patch)
+        ? await api.put(`/tasks/${previous._id}`, undoCompletion ? { ...patch, undoCompletion: true } : patch)
         : await api.post("/tasks", initialTaskForm(previous));
       if (!active.current) return;
       if (!data?._id || (patch && data._id !== previous._id)) throw new Error("Invalid task response");
@@ -192,10 +194,12 @@ export default function TaskList({ initialCreateOpen = false, user, view = "over
       toast.success("Task updated.");
       return;
     }
-    const completed = patch.status === "Pending";
+    const moved = previous.status !== updated.status;
+    const completed = moved && updated.status === "Completed";
+    const reopened = moved && previous.status === "Completed";
     if (completed && !reduced) setCelebration(updated._id);
-    const message = completed ? "Task completed" : patch.status ? "Task reopened." : "Task updated.";
-    offerUndo(message, updated.title, previous, patch);
+    const message = completed ? "Task completed" : reopened ? "Task reopened." : moved ? `Moved to ${statusLabel(updated.status)}.` : "Task updated.";
+    offerUndo(message, updated.title, previous, patch, completed);
   }
 
   async function handleDelete(task) {
@@ -214,18 +218,22 @@ export default function TaskList({ initialCreateOpen = false, user, view = "over
     } finally { actionLock.current = false; setBusyTask(null); }
   }
 
-  async function handleComplete(task, status) {
-    if (actionLock.current) return;
+  // Board moves land immediately and roll back if saving fails.
+  async function handleStatus(task, status, { optimistic = false } = {}) {
+    if (actionLock.current || task.status === status) return;
     clearUndo();
     setCelebration(null);
     actionLock.current = true;
     setBusyTask(task._id);
+    if (optimistic) setTasks(prev => upsertTask(prev, { ...task, status }));
     try {
       const { data } = await api.put(`/tasks/${task._id}`, { status });
       if (!active.current) return;
       if (!data || data._id !== task._id || data.status !== status) throw new Error("Invalid task response");
       applyUpdate(task, data);
     } catch (error) {
+      if (!active.current) return;
+      if (optimistic) setTasks(prev => upsertTask(prev, task));
       toast.error(taskError(error, "Unable to update task. Please try again."));
     } finally { actionLock.current = false; setBusyTask(null); }
   }
@@ -264,8 +272,8 @@ export default function TaskList({ initialCreateOpen = false, user, view = "over
     <div className="st-dashboard">
       <div className={overview ? "st-dashboard-heading" : "st-dashboard-heading st-list-heading"}>
         <div><p className="st-dashboard-date"><FiCalendar size={15} /> {time.toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" })}</p>
-          <h1>{today ? "Today" : overdue ? "Overdue" : overview ? `${greeting}, ${firstName}.` : "My tasks"}</h1>
-          <p className="st-muted">{today ? "A clear view of what needs your attention now." : overdue ? "Open tasks with a due date before today." : overview ? "Here’s what’s on your plate. Let’s make today productive." : "Organize, filter and manage everything on your list."}</p></div>
+          <h1>{today ? "Today" : board ? "Board" : overdue ? "Overdue" : overview ? `${greeting}, ${firstName}.` : "My tasks"}</h1>
+          <p className="st-muted">{today ? "A clear view of what needs your attention now." : board ? "Move work from pending to done." : overdue ? "Open tasks with a due date before today." : overview ? "Here’s what’s on your plate. Let’s make today productive." : "Organize, filter and manage everything on your list."}</p></div>
         <Button variant="primary" aria-label="Create task" disabled={loading || Boolean(loadError) || busyTask !== null} onClick={handleCreate} className="st-create-button"><FiPlus size={20} /> New task</Button>
       </div>
       {overview && <Overview now={time} tasks={tasks} loading={loading} loadError={loadError} />}
@@ -274,9 +282,9 @@ export default function TaskList({ initialCreateOpen = false, user, view = "over
         <div className="st-focus-copy"><strong>{loading || loadError ? "Your focus" : focusOverdue + focusToday ? "Make room for what matters." : "You’re all caught up."}</strong><span>{loading || loadError ? "Your tasks will appear here." : focusOverdue + focusToday ? "Start with past due work, then move through today." : "There’s nothing due today or past due."}</span></div>
         <div className="st-focus-counts"><span><strong>{loading || loadError ? "—" : focusOverdue}</strong> Past due</span><span><strong>{loading || loadError ? "—" : focusToday}</strong> Due today</span></div>
       </section>}
-      <section className="st-task-panel" aria-label="Task list">
-        <header className="st-task-panel-header"><div><h2>{today ? "Focus list" : overdue ? "Past due" : overview ? "Your tasks" : "All tasks"} <span className="st-count">{loading || loadError ? "—" : processedTasks.length}</span></h2>{!overdue && <p className="st-muted">{today ? "Open tasks due today or earlier." : filters.deadline ? "Showing open tasks only." : "Stay on top of what needs to be done."}</p>}</div>{hasFilters ? <Button className="st-text-link" onClick={resetFilters}>Reset</Button> : (overview || overdue || today) && <Link className="st-text-link" to="/dashboard/tasks">View all <FiArrowRight size={15} /></Link>}</header>
-        {!overdue && !today && <div className="st-deadlines" role="group" aria-label="Filter by deadline">
+      <section className="st-task-panel" aria-label={board ? "Task board" : "Task list"}>
+        <header className="st-task-panel-header"><div><h2>{today ? "Focus list" : board ? "All work" : overdue ? "Past due" : overview ? "Your tasks" : "All tasks"} <span className="st-count">{loading || loadError ? "—" : processedTasks.length}</span></h2>{!overdue && <p className="st-muted">{today ? "Open tasks due today or earlier." : board ? "Drag a card to another column, or use its status menu." : filters.deadline ? "Showing open tasks only." : "Stay on top of what needs to be done."}</p>}</div>{hasFilters ? <Button className="st-text-link" onClick={resetFilters}>Reset</Button> : (overview || overdue || today || board) && <Link className="st-text-link" to="/dashboard/tasks">View all <FiArrowRight size={15} /></Link>}</header>
+        {!overdue && !today && !board && <div className="st-deadlines" role="group" aria-label="Filter by deadline">
           {deadlines.map(([value, label]) => (
             <Button key={value} aria-pressed={filters.deadline === value} onClick={() =>
               setFilters(prev => ({ ...prev, deadline: value, status: value ? "" : prev.status }))}>
@@ -291,8 +299,8 @@ export default function TaskList({ initialCreateOpen = false, user, view = "over
             onClick={() => setShowFilters(open => !open)}>
             <FiFilter aria-hidden="true" /> Filters{filterCount ? " (" + filterCount + ")" : ""}
           </Button>
-          <div id="task-filters" className={`st-filters ${overdue ? "st-overdue-filters" : ""} ${showFilters ? "is-open" : ""}`}>
-            {!overdue && !today && <label className="st-filter"><span>Status</span><select aria-label="Status" value={filters.deadline ? "Pending" : filters.status} onChange={event => setFilters({ ...filters, status: event.target.value, deadline: "" })}><option value="">All statuses</option><option value="Pending">Pending</option><option value="Completed">Completed</option></select></label>}
+          <div id="task-filters" className={`st-filters ${overdue || board ? "st-overdue-filters" : ""} ${showFilters ? "is-open" : ""}`}>
+            {!overdue && !today && !board && <label className="st-filter"><span>Status</span><select aria-label="Status" value={filters.deadline ? "Open" : filters.status} onChange={event => setFilters({ ...filters, status: event.target.value === "Open" ? "" : event.target.value, deadline: "" })}><option value="">All statuses</option>{filters.deadline && <option value="Open">Open</option>}<option value="Pending">Pending</option><option value="In Progress">In progress</option><option value="Completed">Completed</option></select></label>}
             <label className="st-filter"><span>Priority</span><select aria-label="Priority" value={filters.priority} onChange={event => handleFilter("priority", event.target.value)}><option value="">All priorities</option><option>High</option><option>Medium</option><option>Low</option></select></label>
             <label className="st-filter"><span>Category</span><select aria-label="Category" value={filters.category || ""} onChange={event => handleFilter("category", event.target.value)}><option value="">All categories</option>{categories.map(category => <option key={category}>{category}</option>)}</select></label>
             <label className="st-filter"><span>Sort</span><select aria-label="Sort" value={sortType} onChange={event => setSortType(event.target.value)}><option value="">Default</option><option value="dateAsc">Earliest due</option><option value="dateDesc">Latest due</option><option value="priority">Priority</option></select></label>
@@ -301,6 +309,8 @@ export default function TaskList({ initialCreateOpen = false, user, view = "over
         {loading ? <div className="st-task-loading" role="status"><span className="st-sr-only">Loading tasks…</span>{[0, 1, 2].map(n => <div key={n} className="st-skeleton-row"><i /><div><b /><b /></div><b /></div>)}</div> :
           loadError ? <div className="st-empty" role="alert"><FiAlertCircle size={35} /><h3>Couldn’t load tasks</h3><p>{loadError}</p><Button variant="primary" onClick={() => setRetry(n => n + 1)}>Retry</Button></div> :
           <>
+            {board ? processedTasks.length > 0 && <TaskBoard tasks={processedTasks} filtered={Boolean(searchTerm.trim() || filters.priority || filters.category)} now={time} busyTask={busyTask} celebration={celebration} highlightText={highlightText}
+              onMove={(task, status) => handleStatus(task, status, { optimistic: true })} onEdit={handleEdit} onDelete={task => { clearUndo(); setDeleteTask(task); }} /> :
             <div className="st-task-list">
               <AnimatePresence initial={false}>
                 {processedTasks.map((task, index) => {
@@ -315,7 +325,7 @@ export default function TaskList({ initialCreateOpen = false, user, view = "over
                       initial={reduced ? false : "initial"} animate="animate" exit={reduced ? undefined : "exit"}
                       transition={motionSettings.spring} className={`st-task-row ${complete ? "is-completed" : ""}`}>
                       <Button aria-pressed={complete} aria-label={complete ? "Reopen task" : "Mark Complete"} title={complete ? "Reopen task" : "Mark complete"}
-                        disabled={busyTask !== null} className={`st-check-button ${complete ? "is-checked" : ""}`} onClick={() => handleComplete(task, complete ? "Pending" : "Completed")}>
+                        disabled={busyTask !== null} className={`st-check-button ${complete ? "is-checked" : ""}`} onClick={() => handleStatus(task, complete ? "Pending" : "Completed")}>
                         {complete && celebration === task._id && !reduced &&
                           <span aria-hidden="true" className="st-celebrate" />}
                         {busy ? <span className="st-spinner" /> : complete ? <Motion.span initial={reduced ? false : { scale: .5 }} animate={{ scale: 1 }} transition={motionSettings.spring}><FiCheck size={19} strokeWidth={3} /></Motion.span> : <span className="st-check-hint"><FiCheck size={16} /></span>}
@@ -334,7 +344,7 @@ export default function TaskList({ initialCreateOpen = false, user, view = "over
                             <span className={sub.done ? "is-done" : ""}>{sub.title}</span>
                           </label>)}
                         </div>}</div>
-                      <div className="st-task-meta"><span className={`st-task-date st-date-${group}`}><FiCalendar size={14} /> {group === "today" ? "Due today" : displayDueDate(task.dueDate)}</span>{!overdue && group === "overdue" && <strong className="st-late">Overdue</strong>}<span className={`st-priority st-priority-${priority.toLowerCase()}`}><span />{priority}</span><span className={`st-task-status ${complete ? "is-done" : ""}`}>Status: {task.status}</span></div>
+                      <div className="st-task-meta"><span className={`st-task-date st-date-${group}`}><FiCalendar size={14} /> {group === "today" ? "Due today" : displayDueDate(task.dueDate)}</span>{!overdue && group === "overdue" && <strong className="st-late">Overdue</strong>}<span className={`st-priority st-priority-${priority.toLowerCase()}`}><span />{priority}</span><span className={`st-task-status ${complete ? "is-done" : ""}`}>Status: {statusLabel(task.status)}</span></div>
                       <div className="st-task-actions">
                         <Button variant="ghost" className="st-icon-button" aria-label={`Edit ${task.title}`} title="Edit task" disabled={busyTask !== null} onClick={() => handleEdit(task)}><FiEdit2 size={16} aria-hidden="true" /><span>Edit</span></Button>
                         <Button variant="ghost" className="st-icon-button st-danger-action" aria-label={`Delete ${task.title}`} title="Delete task" disabled={busyTask !== null} onClick={() => { clearUndo(); setDeleteTask(task); }}><FiTrash2 size={16} aria-hidden="true" /><span>Delete</span></Button>
@@ -343,7 +353,7 @@ export default function TaskList({ initialCreateOpen = false, user, view = "over
                   );
                 })}
               </AnimatePresence>
-            </div>
+            </div>}
             {processedTasks.length === 0 && today && !hasFilters ? <div className="st-empty"><FiCheckCircle size={32} /><h3>All caught up for today</h3><p>Nothing due today or past due. Your other tasks are waiting in My tasks.</p><Link className="st-text-link" to="/dashboard/tasks">View all tasks <FiArrowRight /></Link></div> : processedTasks.length === 0 && overdue && !searchTerm.trim() && !filters.priority ? <div className="st-empty"><FiCheckCircle size={32} /><h3>No overdue tasks</h3><Link className="st-text-link" to="/dashboard/tasks">View all tasks <FiArrowRight /></Link></div> : processedTasks.length === 0 && <div className="st-empty"><span className="st-empty-icon">{tasks.length ? <FiFilter size={29} /> : <FiInbox size={29} />}</span><h3>{tasks.length ? "No matching tasks" : "Your workspace is ready"}</h3><p>{tasks.length ? "No tasks match your filters." : "No tasks yet. Create your first task."}</p>{tasks.length ? <Button variant="secondary" onClick={resetFilters}>Clear filters</Button> : <Button variant="primary" onClick={handleCreate}><FiPlus /> Create your first task</Button>}</div>}
           </>}
       </section>

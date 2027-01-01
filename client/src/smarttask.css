@@ -456,3 +456,45 @@ html.dark .st-task-status.is-done { color: #9ee2b9; }
 .st-inline-subtasks label { display:flex; align-items:center; gap:8px; font-size:12px; color:var(--st-muted); cursor:pointer; }
 .st-inline-subtasks input { accent-color:var(--st-primary); width:18px; height:18px; flex:none; }
 .st-inline-subtasks .is-done { text-decoration:line-through; }
+
+/* Kanban board */
+.st-board { display:grid; grid-auto-flow:column; grid-auto-columns:minmax(264px,1fr); gap:14px; padding:18px 22px 22px; overflow-x:auto; overscroll-behavior-x:contain; scroll-padding-inline:22px; }
+.st-board-column { display:flex; flex-direction:column; min-width:0; min-height:280px; padding:12px; border:1px solid var(--st-border); border-radius:15px; background:var(--st-background); transition:background-color var(--st-quick), border-color var(--st-quick), box-shadow var(--st-quick); }
+.st-board-column.is-over { border-color:var(--st-ring); background:var(--st-soft); box-shadow:inset 0 0 0 1px var(--st-ring); }
+.st-board-heading { display:flex; align-items:center; gap:8px; padding:3px 4px 12px; }
+.st-board-heading h3 { font-size:14px; font-weight:810; letter-spacing:-.02em; }
+.st-board-heading .st-count { margin-left:auto; }
+.st-board-pending svg { color:var(--st-muted); }
+.st-board-in-progress svg { color:var(--st-accent-text); }
+.st-board-completed svg { color:#27835a; }
+html.dark .st-board-completed svg { color:#9ee2b9; }
+.st-board-column ul { display:grid; gap:10px; margin:0; padding:0; list-style:none; }
+.st-board-empty { display:grid; place-items:center; flex:1; min-height:110px; border:1px dashed var(--st-border); border-radius:12px; color:var(--st-muted); font-size:12px; font-weight:650; }
+.st-board-column.is-over .st-board-empty { border-color:var(--st-ring); color:var(--st-accent-text); }
+.st-board-item { min-width:0; cursor:grab; touch-action:manipulation; user-select:none; -webkit-user-select:none; -webkit-touch-callout:none; }
+.st-board-item.is-dragging { opacity:.35; }
+.st-board-card { position:relative; padding:13px; border:1px solid var(--st-border); border-radius:13px; background:var(--st-surface); transition:border-color var(--st-quick), box-shadow var(--st-quick); }
+.st-board-card:hover { border-color:var(--st-ring); box-shadow:0 5px 20px rgb(56 51 117 / 9%); }
+.st-board-card.is-lifted { cursor:grabbing; border-color:var(--st-ring); box-shadow:var(--st-shadow), 0 10px 30px rgb(56 51 117 / 22%); rotate:1.5deg; }
+.st-board-card.is-completed h3 { text-decoration:line-through; text-decoration-color:var(--st-muted); color:var(--st-muted); }
+.st-board-card-top { display:flex; align-items:center; justify-content:space-between; min-height:30px; margin-bottom:6px; }
+.st-board-card .st-priority { margin-left:0; }
+.st-board-handle { display:grid; place-items:center; width:30px; height:30px; margin-right:-5px; border-radius:8px; color:var(--st-muted); cursor:inherit; }
+.st-board-handle:hover { color:var(--st-accent-text); background:var(--st-soft); }
+.st-board-facts { display:flex; flex-wrap:wrap; align-items:center; gap:6px 11px; margin-top:10px; }
+.st-board-actions { display:flex; align-items:center; gap:4px; margin-top:11px; padding-top:11px; border-top:1px solid var(--st-border); cursor:default; }
+.st-board-actions select { flex:1; min-width:0; height:36px; padding:0 8px; border:1px solid var(--st-border); border-radius:9px; background:var(--st-surface-raised); color:var(--st-text); font-size:12px; font-weight:650; }
+.st-board-actions .st-icon-button { width:36px; height:36px; color:var(--st-muted); border-radius:9px; }
+.st-board-actions .st-icon-button:hover { color:var(--st-accent-text); background:var(--st-soft); }
+.st-board-actions .st-danger-action:hover { color:#b42318; background:#fde9eb; }
+@media (max-width:899px) {
+  .st-board { grid-auto-columns:minmax(min(78vw,290px),1fr); scroll-snap-type:x proximity; }
+  .st-board.is-dragging { scroll-snap-type:none; }
+  .st-board-column { scroll-snap-align:start; }
+  .st-board-actions select { height:44px; font-size:16px; }
+  .st-board-actions .st-icon-button, .st-board-handle { width:44px; height:44px; }
+}
+@media (max-width:640px) {
+  .st-board { padding:14px 15px 16px; gap:11px; scroll-padding-inline:15px; }
+}
+@media (prefers-reduced-motion:reduce) { .st-board-card.is-lifted { rotate:none; } }
